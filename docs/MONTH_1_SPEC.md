@@ -8,13 +8,17 @@
 
 **Out:** checkout, stock quantities, utang, delivery, offline sync, device registration.
 
-**Exit test:** all products are loaded and checked against the source list.
+**Exit test:** all products in the owner-approved initial catalog are loaded
+and checked against its source list. The owner selected the first 50 products
+from the 300-product candidate list for the initial catalog; the remaining 250
+are deferred.
 
 ## 2. Confirmed rules
 
 - Products are shared by all branches.
 - Prices are the same everywhere unless a branch overrides them.
 - Wholesale price depends on quantity.
+- Wholesale pricing starts at quantity 25.
 - Only people the owner authorizes can change prices.
 - HR registers an employee before a PIN is issued.
 - Users sign in with employee number and PIN.
