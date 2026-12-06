@@ -19,9 +19,8 @@ deferred.
 - Customers must pay at least 75% of their previous utang balance before taking
   a new utang.
 - Payment options are full payment within one month or four weekly installments.
-- Customers who pay on time may receive a 15% increase to their current utang
-  limit.
-- Overdue customers cannot take new utang until the overdue balance is settled.
+- After each loan is fully repaid on time, increase the current utang limit by
+  15%. The increase compounds and has no cap.
 
 ## Wholesale
 

@@ -1,17 +1,16 @@
-from decimal import Decimal
-from datetime import datetime
 import csv
+from datetime import datetime
+from decimal import Decimal
 from io import TextIOWrapper
 from uuid import UUID
 
-from django.db import transaction
-from django.db import models
+from django.db import models, transaction
 from django.http import HttpRequest
 from django.utils import timezone
 from ninja import Query, Router, Schema
 from ninja.errors import HttpError
-from ninja.security import django_auth
 from ninja.files import UploadedFile
+from ninja.security import django_auth
 from pydantic import Field
 
 from accounts.models import User
@@ -329,6 +328,11 @@ def create_price(request: HttpRequest, unit_id: UUID, payload: PriceInput):
     unit = _unit_for_business(unit_id, request.user.business_id)
     if payload.tier not in dict(Price.TIER_CHOICES):
         raise HttpError(400, 'Invalid price tier')
+    if (
+        payload.tier == Price.WHOLESALE
+        and payload.min_qty != Decimal('25')
+    ):
+        raise HttpError(400, 'Wholesale minimum quantity must be 25')
 
     branch = None
     if payload.branch_id is not None:
@@ -465,6 +469,13 @@ def _validate_import_rows(
                 errors,
                 Decimal('0.001'),
             )
+            if (
+                wholesale_min_qty is not None
+                and wholesale_min_qty != Decimal('25')
+            ):
+                errors.append(
+                    f'Row {row_number}: wholesale_min_qty must be 25'
+                )
             wholesale_price = _decimal_value(
                 wholesale_price_text,
                 'wholesale_price',

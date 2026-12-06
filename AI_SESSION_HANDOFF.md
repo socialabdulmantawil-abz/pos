@@ -2,6 +2,23 @@
 
 Add the newest entry at the top.
 
+## 2026-12-06: checkout pricing foundation
+
+- **Done:** Started Month 2 on `phase2/checkout-core`. Added authenticated
+  checkout price quotes with branch-specific price precedence, effective-date
+  filtering, aggregated duplicate product lines, decimal quantity support,
+  and wholesale pricing only from quantity 25. Added tested utang policy
+  helpers for the 75% repayment gate and compounding 15% increases after each
+  fully repaid on-time loan, starting at PHP 20,000 without a cap. Updated
+  Month 1 scope to reflect the owner-approved 50-product initial catalog and
+  recorded deferred decisions.
+- **Problems:** This is a quote/policy foundation only: sales persistence,
+  customer credit ledgers/installments, payments, discounts, receipts/tax, and
+  offline sync remain unimplemented or deferred.
+- **Next:** Run full validation, review and merge the checkout-core branch,
+  then decide when customer credit records and payment behavior should be
+  implemented.
+
 ## 2026-12-06: wholesale and utang decisions
 
 - **Done:** Approved wholesale minimum quantity of 25. Approved utang terms:

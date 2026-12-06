@@ -1,8 +1,13 @@
+from datetime import timedelta
+from decimal import Decimal
+
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
 from django.test import Client, TestCase
-from django.core.files.uploadedfile import SimpleUploadedFile
+from django.utils import timezone
 
 from accounts.models import User, UserBranch
+from catalog.credit import has_paid_required_utang, increased_utang_limit
 from catalog.models import Barcode, Category, Price, Product, ProductUnit
 from organizations.models import Branch, Business
 
@@ -234,6 +239,30 @@ class CatalogAPITests(TestCase):
         price = Price.objects.get(amount='85.50')
         self.assertEqual(price.created_by, self.owner)
 
+    def test_wholesale_price_requires_minimum_quantity_25(self):
+        product = self.create_product()
+        unit = ProductUnit.objects.create(
+            business=self.business,
+            product=product,
+            name='kg',
+            factor='1',
+            is_base=True,
+        )
+        self.client.force_login(self.owner)
+
+        response = self.client.post(
+            f'/api/v1/units/{unit.id}/prices',
+            data={
+                'tier': 'wholesale',
+                'min_qty': '24',
+                'amount': '80.00',
+            },
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Price.objects.filter(product_unit=unit).exists())
+
     def test_barcode_lookup_is_scoped_to_business(self):
         product = self.create_product()
         unit = ProductUnit.objects.create(
@@ -284,7 +313,7 @@ class CatalogAPITests(TestCase):
             (
                 b'sku,name,category,base_unit,retail_price,name_fil,barcode,cost,'
                 b'wholesale_min_qty,wholesale_price,case_name,case_factor,case_retail_price\n'
-                b'SKU-100,Rice,Groceries,kg,85.50,Bigas,000123,70.00,10,82.50,Case,10,800.00\n'
+                b'SKU-100,Rice,Groceries,kg,85.50,Bigas,000123,70.00,25,82.50,Case,10,800.00\n'
             ),
             content_type='text/csv',
         )
@@ -323,6 +352,28 @@ class CatalogAPITests(TestCase):
         self.assertTrue(any('already exists' in error for error in body['errors']))
         self.assertTrue(any('must be used together' in error for error in body['errors']))
 
+    def test_product_import_rejects_wholesale_minimum_other_than_25(self):
+        csv_file = SimpleUploadedFile(
+            'products.csv',
+            (
+                b'sku,name,category,base_unit,retail_price,wholesale_min_qty,wholesale_price\n'
+                b'SKU-100,Rice,Groceries,kg,85.50,24,80.00\n'
+            ),
+            content_type='text/csv',
+        )
+        self.client.force_login(self.owner)
+
+        response = self.client.post(
+            '/api/v1/imports/products/preview',
+            data={'file': csv_file},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()['valid'])
+        self.assertTrue(
+            any('wholesale_min_qty must be 25' in error for error in response.json()['errors'])
+        )
+
     def test_product_import_commit_creates_all_related_records(self):
         self.client.force_login(self.owner)
         preview_row = {
@@ -335,7 +386,7 @@ class CatalogAPITests(TestCase):
             'barcode': '000123',
             'cost': '70.0000',
             'retail_price': '85.50',
-            'wholesale_min_qty': '10',
+            'wholesale_min_qty': '25',
             'wholesale_price': '82.50',
             'case_name': 'Case',
             'case_factor': '10',
@@ -398,5 +449,272 @@ class CatalogAPITests(TestCase):
             data={'file': csv_file},
         )
         self.assertEqual(response.status_code, 403)
+
+
+class CheckoutCoreAPITests(TestCase):
+    def setUp(self):
+        self.client = Client()
+        self.business = Business.objects.create(code='STORE-A', name='Store A')
+        self.other_business = Business.objects.create(code='STORE-B', name='Store B')
+        self.owner = User.objects.create_user(
+            employee_number='OWNER',
+            business=self.business,
+            pin='123456',
+            full_name='Owner',
+            role=User.ROLE_OWNER,
+        )
+        self.cashier = User.objects.create_user(
+            employee_number='CASH-001',
+            business=self.business,
+            pin='123456',
+            full_name='Cashier',
+            role=User.ROLE_CASHIER,
+        )
+        self.branch = Branch.objects.create(
+            business=self.business,
+            code='MAIN',
+            name='Main',
+            is_main=True,
+        )
+        self.other_branch = Branch.objects.create(
+            business=self.business,
+            code='NORTH',
+            name='North',
+        )
+        UserBranch.objects.create(
+            business=self.business,
+            user=self.cashier,
+            branch=self.branch,
+        )
+        self.category = Category.objects.create(
+            business=self.business,
+            name='Groceries',
+        )
+        self.product = Product.objects.create(
+            business=self.business,
+            sku='RICE-001',
+            name='Rice',
+            category=self.category,
+            base_unit='kg',
+            sold_by_weight=True,
+        )
+        self.unit = ProductUnit.objects.create(
+            business=self.business,
+            product=self.product,
+            name='kg',
+            factor='1',
+            is_base=True,
+        )
+
+    def add_price(self, tier, amount, min_qty, branch=None, effective_from=None):
+        return Price.objects.create(
+            business=self.business,
+            product_unit=self.unit,
+            branch=branch,
+            tier=tier,
+            min_qty=min_qty,
+            amount=amount,
+            effective_from=effective_from or timezone.now() - timedelta(days=1),
+            created_by=self.owner,
+        )
+
+    def test_quote_selects_retail_below_25_and_wholesale_at_25(self):
+        self.add_price(Price.RETAIL, '50.00', '1')
+        self.add_price(Price.WHOLESALE, '45.00', '25')
+        self.client.force_login(self.cashier)
+
+        retail_response = self.client.post(
+            '/api/v1/checkout/quote',
+            data={
+                'branch_id': str(self.branch.id),
+                'items': [{'product_unit_id': str(self.unit.id), 'quantity': '24'}],
+            },
+            content_type='application/json',
+        )
+        wholesale_response = self.client.post(
+            '/api/v1/checkout/quote',
+            data={
+                'branch_id': str(self.branch.id),
+                'items': [
+                    {'product_unit_id': str(self.unit.id), 'quantity': '12'},
+                    {'product_unit_id': str(self.unit.id), 'quantity': '13'},
+                ],
+            },
+            content_type='application/json',
+        )
+
+        self.assertEqual(retail_response.status_code, 200)
+        self.assertEqual(retail_response.json()['lines'][0]['price_tier'], 'retail')
+        self.assertEqual(retail_response.json()['total'], '1200.00')
+        self.assertEqual(wholesale_response.status_code, 200)
+        self.assertEqual(wholesale_response.json()['lines'][0]['quantity'], '25')
+        self.assertEqual(wholesale_response.json()['lines'][0]['price_tier'], 'wholesale')
+        self.assertEqual(wholesale_response.json()['total'], '1125.00')
+
+    def test_quote_ignores_wholesale_rows_below_confirmed_minimum(self):
+        self.add_price(Price.RETAIL, '50.00', '1')
+        self.add_price(Price.WHOLESALE, '1.00', '1')
+        self.client.force_login(self.cashier)
+
+        response = self.client.post(
+            '/api/v1/checkout/quote',
+            data={
+                'branch_id': str(self.branch.id),
+                'items': [{'product_unit_id': str(self.unit.id), 'quantity': '25'}],
+            },
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['lines'][0]['price_tier'], 'retail')
+        self.assertEqual(response.json()['total'], '1250.00')
+
+    def test_quote_uses_branch_override_and_ignores_future_prices(self):
+        self.add_price(Price.RETAIL, '50.00', '1')
+        self.add_price(Price.RETAIL, '40.00', '1', branch=self.branch)
+        self.add_price(
+            Price.RETAIL,
+            '1.00',
+            '1',
+            branch=self.branch,
+            effective_from=timezone.now() + timedelta(days=1),
+        )
+        self.client.force_login(self.owner)
+
+        response = self.client.post(
+            '/api/v1/checkout/quote',
+            data={
+                'branch_id': str(self.branch.id),
+                'items': [{'product_unit_id': str(self.unit.id), 'quantity': '1.250'}],
+            },
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['lines'][0]['unit_price'], '40.00')
+        self.assertEqual(response.json()['total'], '50.00')
+
+    def test_quote_requires_branch_assignment_for_cashier(self):
+        self.add_price(Price.RETAIL, '50.00', '1')
+        self.client.force_login(self.cashier)
+
+        response = self.client.post(
+            '/api/v1/checkout/quote',
+            data={
+                'branch_id': str(self.other_branch.id),
+                'items': [{'product_unit_id': str(self.unit.id), 'quantity': '1'}],
+            },
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_quote_cannot_access_another_business_product(self):
+        other_category = Category.objects.create(
+            business=self.other_business,
+            name='Other',
+        )
+        other_product = Product.objects.create(
+            business=self.other_business,
+            sku='OTHER-001',
+            name='Other',
+            category=other_category,
+            base_unit='pc',
+        )
+        other_unit = ProductUnit.objects.create(
+            business=self.other_business,
+            product=other_product,
+            name='pc',
+            factor='1',
+            is_base=True,
+        )
+        mismatched_unit = ProductUnit.objects.create(
+            business=self.business,
+            product=other_product,
+            name='mismatched',
+            factor='1',
+            is_base=False,
+        )
+        self.client.force_login(self.cashier)
+
+        response = self.client.post(
+            '/api/v1/checkout/quote',
+            data={
+                'branch_id': str(self.branch.id),
+                'items': [
+                    {'product_unit_id': str(other_unit.id), 'quantity': '1'},
+                ],
+            },
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 404)
+        mismatched_response = self.client.post(
+            '/api/v1/checkout/quote',
+            data={
+                'branch_id': str(self.branch.id),
+                'items': [
+                    {'product_unit_id': str(mismatched_unit.id), 'quantity': '1'},
+                ],
+            },
+            content_type='application/json',
+        )
+        self.assertEqual(mismatched_response.status_code, 404)
+
+    def test_quote_requires_effective_price(self):
+        self.client.force_login(self.cashier)
+
+        response = self.client.post(
+            '/api/v1/checkout/quote',
+            data={
+                'branch_id': str(self.branch.id),
+                'items': [{'product_unit_id': str(self.unit.id), 'quantity': '1'}],
+            },
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_utang_policy_helpers_apply_confirmed_threshold_and_growth(self):
+        self.assertFalse(has_paid_required_utang(Decimal('1000'), Decimal('749.99')))
+        self.assertTrue(has_paid_required_utang(Decimal('1000'), Decimal('750')))
+        self.assertTrue(has_paid_required_utang(Decimal('0'), Decimal('0')))
+        self.assertEqual(
+            increased_utang_limit(Decimal('20000'), loan_repaid_on_time=True),
+            Decimal('23000.00'),
+        )
+        self.assertEqual(
+            increased_utang_limit(Decimal('20000'), loan_repaid_on_time=False),
+            Decimal('20000'),
+        )
+        self.assertEqual(
+            increased_utang_limit(
+                increased_utang_limit(Decimal('20000'), loan_repaid_on_time=True),
+                loan_repaid_on_time=True,
+            ),
+            Decimal('26450.00'),
+        )
+        with self.assertRaises(ValueError):
+            has_paid_required_utang(Decimal('-1'), Decimal('0'))
+
+    def test_utang_policy_endpoint_exposes_approved_limits(self):
+        self.client.force_login(self.owner)
+
+        response = self.client.get('/api/v1/checkout/utang-policy')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['initial_limit'], '20000.00')
+        self.assertEqual(
+            response.json()['repayment_fraction_before_new_utang'],
+            '0.75',
+        )
+        self.assertEqual(
+            response.json()['limit_increase_after_on_time_full_repayment'],
+            '0.15',
+        )
+        self.assertEqual(
+            response.json()['repayment_options'],
+            ['one_month_full_payment', 'four_weekly_installments'],
+        )
 
 # Create your tests here.
