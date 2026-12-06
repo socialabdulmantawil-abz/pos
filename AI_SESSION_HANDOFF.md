@@ -2,6 +2,19 @@
 
 Add the newest entry at the top.
 
+## 2026-12-06: role, branch, and employee APIs
+
+- **Done:** Implemented and tested role-protected employee and branch APIs,
+  including business scoping, CSRF protection, PIN reset, branch assignment,
+  owner/HR restrictions, and cross-business isolation. Added 27 passing Django
+  tests and confirmed no pending migrations. Committed the implementation as
+  `e194c89` and pushed branch
+  `phase1/roles-branch-employee-api` to GitHub.
+- **Problems:** None.
+- **Next:** Review and merge the working branch, then begin Month 1 product,
+  category, unit, barcode, and price APIs. Do not start import or screens until
+  the product API exit requirements pass.
+
 ## 2026-12-06: Neon production migration
 
 - **Done:** Created manual snapshot `pre-django-migrations-20261206`
