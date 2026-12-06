@@ -1,13 +1,13 @@
 # Project Status
 
-**Current phase:** Planning (Month 1 not started)
+**Current phase:** Month 1: Foundation (in progress)
 **Last updated:** 2026-12-06
 
-## Planning review
+## Progress
 
-- Read the project handoff, development rules, and all planning documents.
-- Project structure and Month 1 implementation sequence have been identified.
-- Initial backend foundation has been created.
+- Owner approved starting Month 1.
+- Working on `phase1/foundation-next`; changes must be pushed from this branch, not `main`.
+- Login, logout, PIN change, CSRF protection, and lockout API are implemented and covered by tests.
 
 ## Before coding
 
@@ -20,9 +20,9 @@
 ## Month 1: foundation
 
 - [x] Repository and environments
-- [ ] Database schema and migrations (initial schema and migrations created; PostgreSQL service not available in this environment)
-- [ ] Logins and roles
+- [ ] Database schema and migrations (initial schema and migrations created; validated on SQLite, not yet validated on PostgreSQL)
+- [ ] Logins and roles (login/logout/PIN change and lockout implemented; role enforcement and PIN reset remain)
 - [ ] Branches
-- [ ] Products, barcodes, units and prices
+- [ ] Products, barcodes, units and prices (models and initial migrations created; API remains)
 - [ ] Product import from spreadsheet
 - [ ] Exit test: all products are loaded
