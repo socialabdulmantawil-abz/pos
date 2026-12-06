@@ -22,8 +22,38 @@ class Sale(BusinessModel):
     request_id = models.UUIDField()
     sold_at = models.DateTimeField(default=timezone.now)
     total = models.DecimalField(max_digits=20, decimal_places=2)
-    cash_received = models.DecimalField(max_digits=20, decimal_places=2)
-    change_due = models.DecimalField(max_digits=20, decimal_places=2)
+    cash_received = models.DecimalField(
+        max_digits=20,
+        decimal_places=2,
+        default=Decimal('0.00'),
+    )
+    change_due = models.DecimalField(
+        max_digits=20,
+        decimal_places=2,
+        default=Decimal('0.00'),
+    )
+    is_offline = models.BooleanField(default=False)
+    oversold = models.BooleanField(default=False)
+    discount_beneficiary_type = models.CharField(
+        max_length=12,
+        blank=True,
+        default='',
+    )
+    discount_beneficiary_key = models.CharField(
+        max_length=64,
+        blank=True,
+        default='',
+    )
+    discount_beneficiary_last4 = models.CharField(
+        max_length=4,
+        blank=True,
+        default='',
+    )
+    request_fingerprint = models.CharField(
+        max_length=64,
+        blank=True,
+        default='',
+    )
 
     class Meta:
         constraints = [
@@ -36,13 +66,13 @@ class Sale(BusinessModel):
                 name='sale_total_positive',
             ),
             models.CheckConstraint(
-                condition=Q(cash_received__gte=F('total')),
-                name='sale_cash_covers_total',
+                condition=Q(cash_received__gte=0),
+                name='sale_cash_received_nonnegative',
             ),
             models.CheckConstraint(
                 condition=Q(change_due__gte=0)
-                & Q(cash_received=F('total') + F('change_due')),
-                name='sale_change_matches_cash',
+                & Q(cash_received__gte=F('change_due')),
+                name='sale_change_within_cash',
             ),
         ]
 
@@ -82,6 +112,17 @@ class SaleLine(BusinessModel):
         decimal_places=2,
         validators=[MinValueValidator(Decimal('0.01'))],
     )
+    gross_line_total = models.DecimalField(
+        max_digits=20,
+        decimal_places=2,
+        default=Decimal('0.00'),
+    )
+    discount_type = models.CharField(max_length=20, default='none')
+    discount_amount = models.DecimalField(
+        max_digits=20,
+        decimal_places=2,
+        default=Decimal('0.00'),
+    )
     line_total = models.DecimalField(
         max_digits=20,
         decimal_places=2,
@@ -103,7 +144,96 @@ class SaleLine(BusinessModel):
                 name='sale_line_price_positive',
             ),
             models.CheckConstraint(
+                condition=Q(gross_line_total__gt=0),
+                name='sale_line_gross_total_positive',
+            ),
+            models.CheckConstraint(
+                condition=Q(discount_amount__gte=0)
+                & Q(discount_amount__lt=F('gross_line_total')),
+                name='sale_line_discount_valid',
+            ),
+            models.CheckConstraint(
                 condition=Q(line_total__gt=0),
                 name='sale_line_total_positive',
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    line_total=F('gross_line_total') - F('discount_amount')
+                ),
+                name='sale_line_net_matches_discount',
+            ),
+        ]
+
+
+class SalePayment(BusinessModel):
+    CASH = 'cash'
+    EWALLET = 'e_wallet'
+    METHOD_CHOICES = [
+        (CASH, 'Cash'),
+        (EWALLET, 'E-wallet'),
+    ]
+
+    sale = models.ForeignKey(
+        Sale,
+        on_delete=models.PROTECT,
+        related_name='payments',
+    )
+    method = models.CharField(max_length=12, choices=METHOD_CHOICES)
+    amount = models.DecimalField(
+        max_digits=20,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal('0.01'))],
+    )
+    reference = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['sale', 'method'],
+                name='unique_sale_payment_method',
+            ),
+            models.CheckConstraint(
+                condition=Q(amount__gt=0),
+                name='sale_payment_amount_positive',
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(method='cash', reference='')
+                    | Q(method='e_wallet', reference__gt='')
+                ),
+                name='sale_payment_reference_valid',
+            ),
+        ]
+
+
+class DiscountUsage(BusinessModel):
+    beneficiary_key = models.CharField(max_length=64)
+    week_start = models.DateField()
+    eligible_spend = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=Decimal('0.00'),
+    )
+    discount_amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=Decimal('0.00'),
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['business', 'beneficiary_key', 'week_start'],
+                name='unique_discount_usage_per_beneficiary_week',
+            ),
+            models.CheckConstraint(
+                condition=Q(eligible_spend__gte=0)
+                & Q(eligible_spend__lte=2500),
+                name='bnpc_eligible_spend_weekly_cap',
+            ),
+            models.CheckConstraint(
+                condition=Q(discount_amount__gte=0)
+                & Q(discount_amount__lte=125),
+                name='bnpc_discount_weekly_cap',
             ),
         ]

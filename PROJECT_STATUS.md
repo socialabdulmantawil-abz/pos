@@ -1,6 +1,6 @@
 # Project Status
 
-**Current phase:** Month 2: Checkout and sales (core flow merged; extras deferred)
+**Current phase:** Month 2: Checkout and sales (payment/discount/offline backend in progress)
 **Last updated:** 2026-12-06
 
 ## Progress
@@ -43,6 +43,13 @@
 - Checkout price quotes use branch price overrides, effective dates, decimal
   quantities, and the confirmed wholesale minimum. Utang policy helpers capture
   the confirmed repayment and limit-growth calculations.
+- In progress on `phase2/payment-discounts-offline`: backend support for split
+  cash/e-wallet tenders, tagged Senior Citizen/PWD discounts, internal
+  non-fiscal receipt data, signed offline catalogs, idempotent sale sync, and
+  oversell review flags. All 87 Django tests, `npm run build`,
+  `makemigrations --check --dry-run`, and `git diff --check` pass locally.
+  Migrations have not been applied to Neon. The lane UI, Dexie outbox, and
+  printer integration remain unbuilt.
 
 ## Before coding
 
@@ -73,5 +80,5 @@
 - [x] Cash-only sales persistence implemented and merged
 - [x] Branch-level inventory ledger and sale deductions implemented,
       validated, and merged in PR #12
-- [ ] Payment methods, discounts, receipts, and offline sync (deferred pending
-      owner decisions)
+- [ ] Payment methods, discounts, receipts, and offline sync (owner decisions
+      confirmed; backend implementation and validation in progress)

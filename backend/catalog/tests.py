@@ -12,7 +12,7 @@ from catalog.credit import has_paid_required_utang, increased_utang_limit
 from catalog.models import Barcode, Category, Price, Product, ProductUnit
 from organizations.models import Branch, Business
 from inventory.models import InventoryBalance, InventoryMovement
-from sales.models import Sale
+from sales.models import DiscountUsage, Sale
 
 
 class ProductUniquenessTests(TestCase):
@@ -164,6 +164,50 @@ class CatalogAPITests(TestCase):
         )
         self.assertEqual(create.status_code, 403)
         self.assertEqual(update.status_code, 403)
+
+    def test_stock_clerk_cannot_configure_product_discounts(self):
+        product = self.create_product()
+        product.discount_type = Product.DISCOUNT_STATUTORY_20
+        product.save(update_fields=['discount_type'])
+        stock_clerk = User.objects.create_user(
+            employee_number='STOCK-001',
+            business=self.business,
+            pin='123456',
+            full_name='Stock Clerk',
+            role=User.ROLE_STOCK_CLERK,
+        )
+        self.client.force_login(stock_clerk)
+
+        update = self.client.patch(
+            f'/api/v1/products/{product.id}',
+            data={
+                'sku': product.sku,
+                'name': product.name,
+                'category_id': str(self.category.id),
+                'base_unit': product.base_unit,
+                'sold_by_weight': True,
+                'vat_status': product.vat_status,
+                'discount_type': 'none',
+                'is_active': True,
+            },
+            content_type='application/json',
+        )
+        create = self.client.post(
+            '/api/v1/products',
+            data={
+                'sku': 'SKU-002',
+                'name': 'Sugar',
+                'category_id': str(self.category.id),
+                'base_unit': 'pc',
+                'discount_type': Product.DISCOUNT_STATUTORY_20,
+            },
+            content_type='application/json',
+        )
+
+        self.assertEqual(update.status_code, 403)
+        self.assertEqual(create.status_code, 403)
+        product.refresh_from_db()
+        self.assertEqual(product.discount_type, Product.DISCOUNT_STATUTORY_20)
 
     def test_base_unit_and_barcode_are_created_for_own_business(self):
         product = self.create_product()
@@ -1014,6 +1058,268 @@ class CheckoutCoreAPITests(TestCase):
         detail = self.client.get(f"/api/v1/sales/{response.json()['id']}")
 
         self.assertEqual(detail.status_code, 404)
+
+    def test_split_tenders_record_e_wallet_reference_and_internal_receipt(self):
+        self.add_price(Price.RETAIL, '50.00', '1')
+        self.record_opening_stock('10')
+        self.client.force_login(self.cashier)
+
+        response = self.client.post(
+            '/api/v1/sales/',
+            data={
+                'branch_id': str(self.branch.id),
+                'items': [{'product_unit_id': str(self.unit.id), 'quantity': '2'}],
+                'payments': [
+                    {'method': 'cash', 'amount': '50.00'},
+                    {
+                        'method': 'e_wallet',
+                        'amount': '60.00',
+                        'reference': 'EW-REF-001',
+                    },
+                ],
+                'request_id': 'e03e8c1d-c6d3-4f2e-8ca0-cf57551d0f0b',
+            },
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200, response.content)
+        sale = Sale.objects.get(id=response.json()['id'])
+        self.assertEqual(sale.total, Decimal('100.00'))
+        self.assertEqual(sale.cash_received, Decimal('50.00'))
+        self.assertEqual(sale.change_due, Decimal('10.00'))
+        self.assertEqual(
+            list(sale.payments.order_by('method').values_list(
+                'method',
+                'amount',
+                'reference',
+            )),
+            [
+                ('cash', Decimal('50.00'), ''),
+                ('e_wallet', Decimal('60.00'), 'EW-REF-001'),
+            ],
+        )
+
+        receipt = self.client.get(f'/api/v1/sales/{sale.id}/receipt')
+        self.assertEqual(receipt.status_code, 200, receipt.content)
+        self.assertEqual(receipt.json()['receipt_number'], str(sale.request_id))
+        self.assertEqual(
+            receipt.json()['document_notice'],
+            'INTERNAL SALE RECEIPT - NOT A BIR TAX INVOICE',
+        )
+        self.assertEqual(receipt.json()['change_due'], '10.00')
+
+    def test_bnpc_discount_enforces_the_weekly_spend_and_discount_caps(self):
+        self.product.discount_type = Product.DISCOUNT_BNPC_5
+        self.product.save(update_fields=['discount_type'])
+        self.add_price(Price.RETAIL, '1000.00', '1')
+        self.record_opening_stock('10')
+        self.client.force_login(self.cashier)
+
+        def purchase(quantity, cash_received, request_id):
+            return self.client.post(
+                '/api/v1/sales/',
+                data={
+                    'branch_id': str(self.branch.id),
+                    'items': [
+                        {
+                            'product_unit_id': str(self.unit.id),
+                            'quantity': str(quantity),
+                        },
+                    ],
+                    'cash_received': str(cash_received),
+                    'discount_beneficiary_type': 'senior',
+                    'discount_beneficiary_id': 'SC-1234-567',
+                    'request_id': request_id,
+                },
+                content_type='application/json',
+            )
+
+        first = purchase(2, '1900.00', '213e8c1d-c6d3-4f2e-8ca0-cf57551d0f0b')
+        second = purchase(1, '975.00', '313e8c1d-c6d3-4f2e-8ca0-cf57551d0f0b')
+        third = purchase(1, '1000.00', '413e8c1d-c6d3-4f2e-8ca0-cf57551d0f0b')
+
+        self.assertEqual(first.status_code, 200, first.content)
+        self.assertEqual(second.status_code, 200, second.content)
+        self.assertEqual(third.status_code, 200, third.content)
+        self.assertEqual(first.json()['discount_total'], '100.00')
+        self.assertEqual(second.json()['discount_total'], '25.00')
+        self.assertEqual(third.json()['discount_total'], '0.00')
+        sale = Sale.objects.get(id=first.json()['id'])
+        self.assertEqual(sale.discount_beneficiary_last4, '4567')
+        self.assertNotIn(
+            '1234567',
+            sale.discount_beneficiary_key,
+        )
+        usage = DiscountUsage.objects.get(
+            business=self.business,
+            beneficiary_key=sale.discount_beneficiary_key,
+        )
+        self.assertEqual(usage.eligible_spend, Decimal('2500.00'))
+        self.assertEqual(usage.discount_amount, Decimal('125.00'))
+
+    def test_statutory_twenty_percent_discount_is_snapshotted_per_line(self):
+        self.product.discount_type = Product.DISCOUNT_STATUTORY_20
+        self.product.save(update_fields=['discount_type'])
+        self.add_price(Price.RETAIL, '100.00', '1')
+        self.record_opening_stock('2')
+        self.client.force_login(self.cashier)
+
+        response = self.client.post(
+            '/api/v1/sales/',
+            data={
+                'branch_id': str(self.branch.id),
+                'items': [{'product_unit_id': str(self.unit.id), 'quantity': '1'}],
+                'payments': [
+                    {'method': 'cash', 'amount': '80.00'},
+                ],
+                'discount_beneficiary_type': 'pwd',
+                'discount_beneficiary_id': 'PWD-00998877',
+                'request_id': '513e8c1d-c6d3-4f2e-8ca0-cf57551d0f0b',
+            },
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200, response.content)
+        line = Sale.objects.get(id=response.json()['id']).items.get()
+        self.assertEqual(line.gross_line_total, Decimal('100.00'))
+        self.assertEqual(line.discount_type, Product.DISCOUNT_STATUTORY_20)
+        self.assertEqual(line.discount_amount, Decimal('20.00'))
+        self.assertEqual(line.line_total, Decimal('80.00'))
+
+    def test_offline_sync_uses_signed_catalog_and_flags_oversell_idempotently(self):
+        self.add_price(Price.RETAIL, '50.00', '1')
+        self.record_opening_stock('1')
+        self.client.force_login(self.cashier)
+        catalog_response = self.client.get(
+            f'/api/v1/checkout/offline-catalog?branch_id={self.branch.id}'
+        )
+        self.assertEqual(catalog_response.status_code, 200, catalog_response.content)
+        catalog = catalog_response.json()
+        payload = {
+            'branch_id': str(self.branch.id),
+            'items': [{'product_unit_id': str(self.unit.id), 'quantity': '2'}],
+            'payments': [{'method': 'cash', 'amount': '100.00'}],
+            'request_id': '613e8c1d-c6d3-4f2e-8ca0-cf57551d0f0b',
+            'sold_at': catalog['catalog']['issued_at'],
+            'catalog_token': catalog['token'],
+        }
+
+        first = self.client.post(
+            '/api/v1/sales/sync',
+            data=payload,
+            content_type='application/json',
+        )
+        retry = self.client.post(
+            '/api/v1/sales/sync',
+            data=payload,
+            content_type='application/json',
+        )
+
+        self.assertEqual(first.status_code, 200, first.content)
+        self.assertEqual(retry.status_code, 200, retry.content)
+        self.assertEqual(first.json()['id'], retry.json()['id'])
+        self.assertTrue(first.json()['is_offline'])
+        self.assertTrue(first.json()['oversold'])
+        self.assertEqual(
+            InventoryBalance.objects.get(
+                branch=self.branch,
+                product=self.product,
+            ).on_hand,
+            Decimal('-1.000000'),
+        )
+        self.assertEqual(
+            InventoryMovement.objects.filter(
+                movement_type=InventoryMovement.SALE,
+            ).count(),
+            1,
+        )
+
+    def test_offline_sync_rejects_tampered_catalog_and_weekly_capped_discount(self):
+        self.product.discount_type = Product.DISCOUNT_BNPC_5
+        self.product.save(update_fields=['discount_type'])
+        self.add_price(Price.RETAIL, '50.00', '1')
+        self.record_opening_stock('10')
+        self.client.force_login(self.cashier)
+        catalog_response = self.client.get(
+            f'/api/v1/checkout/offline-catalog?branch_id={self.branch.id}'
+        )
+        self.assertEqual(catalog_response.status_code, 200, catalog_response.content)
+        catalog = catalog_response.json()
+        common_payload = {
+            'branch_id': str(self.branch.id),
+            'items': [{'product_unit_id': str(self.unit.id), 'quantity': '1'}],
+            'payments': [{'method': 'cash', 'amount': '50.00'}],
+            'sold_at': catalog['catalog']['issued_at'],
+        }
+        tampered = self.client.post(
+            '/api/v1/sales/sync',
+            data={
+                **common_payload,
+                'request_id': '713e8c1d-c6d3-4f2e-8ca0-cf57551d0f0b',
+                'catalog_token': f"{catalog['token']}x",
+            },
+            content_type='application/json',
+        )
+        capped_discount = self.client.post(
+            '/api/v1/sales/sync',
+            data={
+                **common_payload,
+                'payments': [{'method': 'cash', 'amount': '47.50'}],
+                'discount_beneficiary_type': 'senior',
+                'discount_beneficiary_id': 'SC-1234-567',
+                'request_id': '813e8c1d-c6d3-4f2e-8ca0-cf57551d0f0b',
+                'catalog_token': catalog['token'],
+            },
+            content_type='application/json',
+        )
+
+        self.assertEqual(tampered.status_code, 400)
+        self.assertEqual(capped_discount.status_code, 409)
+        self.assertFalse(Sale.objects.exists())
+
+    def test_offline_sync_applies_catalogued_statutory_discount(self):
+        self.product.discount_type = Product.DISCOUNT_STATUTORY_20
+        self.product.save(update_fields=['discount_type'])
+        self.add_price(Price.RETAIL, '50.00', '1')
+        self.record_opening_stock('10')
+        self.client.force_login(self.cashier)
+        catalog_response = self.client.get(
+            f'/api/v1/checkout/offline-catalog?branch_id={self.branch.id}'
+        )
+        self.assertEqual(catalog_response.status_code, 200, catalog_response.content)
+        catalog = catalog_response.json()
+        self.assertEqual(
+            catalog['catalog']['discount_policy']['statutory_20']['rate'],
+            '0.20',
+        )
+        self.assertTrue(
+            catalog['catalog']['discount_policy']['statutory_20']['offline_allowed']
+        )
+
+        response = self.client.post(
+            '/api/v1/sales/sync',
+            data={
+                'branch_id': str(self.branch.id),
+                'items': [{
+                    'product_unit_id': str(self.unit.id),
+                    'quantity': '1',
+                }],
+                'payments': [{'method': 'cash', 'amount': '40.00'}],
+                'discount_beneficiary_type': 'pwd',
+                'discount_beneficiary_id': 'PWD-1234-567',
+                'request_id': '913e8c1d-c6d3-4f2e-8ca0-cf57551d0f0b',
+                'sold_at': catalog['catalog']['issued_at'],
+                'catalog_token': catalog['token'],
+            },
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['total'], '40.00')
+        sale = Sale.objects.get(id=response.json()['id'])
+        self.assertTrue(sale.is_offline)
+        self.assertEqual(sale.discount_beneficiary_last4, '4567')
+        self.assertFalse(DiscountUsage.objects.exists())
 
     def test_utang_policy_helpers_apply_confirmed_threshold_and_growth(self):
         self.assertFalse(has_paid_required_utang(Decimal('1000'), Decimal('749.99')))

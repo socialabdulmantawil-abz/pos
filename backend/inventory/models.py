@@ -1,6 +1,5 @@
 from decimal import Decimal
 
-from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Q
 
@@ -23,7 +22,6 @@ class InventoryBalance(BusinessModel):
         max_digits=18,
         decimal_places=6,
         default=Decimal('0.000000'),
-        validators=[MinValueValidator(Decimal('0.000000'))],
     )
 
     class Meta:
@@ -31,10 +29,6 @@ class InventoryBalance(BusinessModel):
             models.UniqueConstraint(
                 fields=['branch', 'product'],
                 name='unique_inventory_branch_product',
-            ),
-            models.CheckConstraint(
-                condition=Q(on_hand__gte=0),
-                name='inventory_on_hand_nonnegative',
             ),
         ]
 
@@ -94,10 +88,6 @@ class InventoryMovement(BusinessModel):
                 fields=['business', 'branch', 'product'],
                 condition=Q(movement_type='opening'),
                 name='unique_inventory_opening',
-            ),
-            models.CheckConstraint(
-                condition=Q(balance_after__gte=0),
-                name='inventory_movement_balance_nonnegative',
             ),
             models.CheckConstraint(
                 condition=(

@@ -15,14 +15,27 @@ One modular backend, not microservices.
 
 ## Offline checkout
 
-1. The lane keeps a local copy of products, prices and discount rules.
-2. Each sale gets a unique ID on the lane and is saved locally first.
-3. The receipt prints without waiting for the server.
-4. Queued sales upload when the internet returns.
-5. The server ignores an ID it has already accepted.
+1. The lane downloads a signed, branch-scoped catalog containing products,
+   effective prices, discount flags, and a stock snapshot.
+2. Each completed offline sale gets a UUID request ID and is saved to a local
+   outbox with its signed catalog token, sale time, and tenders.
+3. Print an internal, non-fiscal receipt locally using the request ID.
+4. When online, submit each queued sale to `/api/v1/sales/sync`. The backend
+   validates the signed price catalog and makes retries idempotent.
+5. If multiple lanes sold the same last stock while offline, accept the
+   queued sale, allow the balance to become negative, and flag it for manager
+   reconciliation.
+
+The backend exposes the signed-catalog and sale-sync APIs. The Next.js/Tauri
+lane application and its Dexie outbox have not been built yet. Offline utang
+and weekly-capped BNPC discounts are blocked; other offline discounts use the
+product rules in the signed catalog.
 
 ## Limits to design for
 
-- Two lanes can sell the same last item while offline. Allow negative stock and flag it.
-- Credit limits and weekly senior or PWD caps cannot be checked across lanes while offline. Decide the offline rule before building.
-- Receipt numbering must stay unique per machine. Confirm the format with BIR requirements.
+- A signed catalog remains usable offline until the device refreshes it. A
+  Django signing-key rotation can invalidate queued catalogs and prevent their
+  sales from syncing. Rotate the key only after lane outboxes are empty.
+- The internal receipt reference is the sale UUID and is not BIR invoice
+  numbering. Confirm official receipt requirements with an accountant before
+  launch.
