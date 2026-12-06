@@ -13,9 +13,9 @@ Status is Proposed or Approved. Only the owner approves.
 | 2026-12-06 | Utang is due in one month or four weekly installments; 75% of the previous balance must be paid before any new utang; timely payments increase the PHP 20,000 initial limit by 15% | Approved |
 | 2026-12-06 | Increase the utang limit by 15% after each fully repaid on-time loan; compound without a cap | Approved |
 | 2026-12-06 | Defer BIR registration and VAT implementation until the store begins operating | Approved |
-| 2026-12-06 | Use the first 50 products as the initial catalog; defer the remaining 250 | Approved |
-| 2026-12-06 | Defer scale-label and delivery confirmation until store setup is available | Approved |
-| 2026-12-06 | Defer additional checkout behavior decisions until those features are implemented | Approved |
+| 2026-12-06 | Load only the first 50 catalog products; do not load the remaining 250 now | Approved |
+| 2026-12-06 | Defer weighing-scale label and delivery confirmations until the store setup is ready | Approved |
+| 2026-12-06 | Defer additional checkout business rules until implementation starts | Approved |
 | 2026-12-05 | One modular Django Ninja backend with PostgreSQL on Neon | Proposed |
 | 2026-12-05 | Next.js with Tauri for checkout lanes | Proposed |
 | 2026-12-05 | Dexie.js offline sales queue | Proposed |

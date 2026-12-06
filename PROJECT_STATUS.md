@@ -1,6 +1,6 @@
 # Project Status
 
-**Current phase:** Month 2: Inventory ledger (in progress)
+**Current phase:** Month 2: Checkout and sales (core flow merged; extras deferred)
 **Last updated:** 2026-12-06
 
 ## Progress
@@ -29,12 +29,13 @@
   merged in PR #10. The credit migration is not applied to Neon.
 - Cash-only sale recording with line-item price snapshots and cash-change
   calculation is merged in PR #11.
-- Branch-level inventory and atomic stock deduction during sales are in
-  progress on `phase2/inventory-ledger`; implementation and validation are
-  complete, pending review and merge. Stock starts at zero and sales that
-  exceed available stock are rejected. The inventory migration is not applied
-  to Neon.
+- Branch-level inventory and atomic stock deduction during sales were merged
+  in PR #12. Stock starts at zero and sales that exceed available stock are
+  rejected. The inventory migration is not applied to Neon.
 - BIR/VAT work is deferred until the store begins operating.
+- The remaining 250 source products will not be loaded for now.
+- Weighing-scale labels, delivery rules, and additional checkout rules are
+  deferred until implementation is ready.
 - Neon Postgres is linked to the `production` branch; Django now loads the
   pooled connection URL from `.env.local`.
 - All initial migrations are applied to Neon production and verified through
@@ -70,7 +71,7 @@
       wholesale threshold
 - [x] Customer credit ledger and repayment workflows implemented and merged
 - [x] Cash-only sales persistence implemented and merged
-- [ ] Branch-level inventory ledger and sale deductions implemented and
-      validated; review and merge pending
+- [x] Branch-level inventory ledger and sale deductions implemented,
+      validated, and merged in PR #12
 - [ ] Payment methods, discounts, receipts, and offline sync (deferred pending
       owner decisions)

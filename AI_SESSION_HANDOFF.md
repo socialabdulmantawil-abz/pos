@@ -2,19 +2,30 @@
 
 Add the newest entry at the top.
 
+## 2026-12-06: scope confirmed for scale and deferred areas
+
+- **Done:** Owner confirmed no further product-list review or loading is needed
+  now. Additional checkout rules are deferred. Weighing-scale and delivery
+  confirmations are deferred until the physical setup and operating procedure
+  are available.
+- **Problems:** None.
+- **Next:** When the store is ready to test, confirm whether the scale prints
+  barcode labels and whether delivery is handled by store riders with a fee.
+  Keep scale, delivery, and additional checkout rules deferred until their
+  setup or implementation is ready.
+
 ## 2026-12-06: branch inventory ledger
 
-- **Done:** Confirmed cash-only sales were merged in PR #11 and started
-  `phase2/inventory-ledger` from the updated `origin/main`. The owner approved
-  branch/base-unit stock, owner/manager opening and adjustment movements,
-  product-unit conversion on sales, and blocking sales below zero. Inventory
-  models, movement endpoints, base-unit snapshots, and atomic sale deductions
-  are implemented. The inventory migration is local only and not applied to
-  Neon. All 79 Django tests pass; `npm run build` and
-  `makemigrations --check --dry-run` pass.
-- **In progress:** Review and merge of the pushed inventory branch.
+- **Done:** Confirmed cash-only sales were merged in PR #11 and the branch-level
+  inventory ledger and atomic sale deductions were merged in PR #12. The owner
+  approved base-unit stock, owner/manager opening and adjustment movements,
+  product-unit conversion on sales, and blocking sales below zero. The
+  inventory migration remains unapplied to Neon. Validation passed with 79
+  Django tests, `npm run build`, and `makemigrations --check --dry-run`.
+- **In progress:** Review and merge of the deferred setup decisions in PR #13.
 - **Problems:** None.
-- **Next:** Review and merge the pull request. Do not apply migrations to Neon.
+- **Next:** Continue with the next approved task after PR #13 is merged. Do not
+  apply migrations to Neon without explicit approval.
 
 ## 2026-12-06: cash-only sales recording
 
@@ -63,7 +74,6 @@ Add the newest entry at the top.
 - **Next:** Run full validation, review and merge the checkout-core branch,
   then decide when customer credit records and payment behavior should be
   implemented.
-
 ## 2026-12-06: wholesale and utang decisions
 
 - **Done:** Approved wholesale minimum quantity of 25. Approved utang terms:
