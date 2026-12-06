@@ -20,6 +20,11 @@
   grocery products from [philippine_grocery_top_300_products.csv](philippine_grocery_top_300_products.csv).
   A 30-product spot check passed against names, barcodes, costs, retail prices,
   and wholesale prices.
+- Wholesale minimum quantity is confirmed as 25.
+- Utang will use one-month or four-weekly-installment terms, a 75% prior-balance
+  repayment requirement, a PHP 20,000 initial limit, and 15% limit increases
+  for on-time payment.
+- BIR/VAT work is deferred until the store begins operating.
 - Neon Postgres is linked to the `production` branch; Django now loads the
   pooled connection URL from `.env.local`.
 - All initial migrations are applied to Neon production and verified through

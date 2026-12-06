@@ -2,6 +2,19 @@
 
 Add the newest entry at the top.
 
+## 2026-12-06: wholesale and utang decisions
+
+- **Done:** Approved wholesale minimum quantity of 25. Approved utang terms:
+  full payment within one month or four weekly installments, 75% of the prior
+  balance paid before new utang, a PHP 20,000 initial limit, and a 15% limit
+  increase for on-time payment. Approved deferring BIR/VAT until operations
+  begin. Updating the 50 loaded wholesale prices and the import subset to
+  minimum quantity 25.
+- **Problems:** None.
+- **Next:** Verify category names and the 25-unit wholesale floor. Then decide
+  whether to load the remaining 250 products or continue deferring import until
+  the real catalog is finalized.
+
 ## 2026-12-06: first 50 production products loaded
 
 - **Done:** Provisioned Neon production business `My Grocery Store` / code
