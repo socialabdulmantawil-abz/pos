@@ -7,6 +7,9 @@
 
 - Login, logout, PIN change, lockout, expired-lock reset, and CSRF-protected
   session endpoints are implemented.
+- Owner/HR employee management, PIN reset, branch assignment, role
+  enforcement, and branch access are implemented and tested.
+- Branches are scoped to the signed-in business; only the owner can manage them.
 - Neon Postgres is linked to the `production` branch; Django now loads the
   pooled connection URL from `.env.local`.
 - All initial migrations are applied to Neon production and verified through
@@ -26,9 +29,10 @@
 - [x] Repository and environments
 - [x] Database schema and migrations (validated on SQLite and a schema-only
       Neon branch, then applied to Neon production)
-- [ ] Logins and roles (authentication flows implemented; role enforcement
-      and PIN reset remain)
-- [ ] Branches
+- [x] Logins and roles (authentication, lockout, PIN flows, and role enforcement)
+- [x] Branches
+- [ ] Employee APIs (implemented and tested; owner approval/pull request
+      synchronization pending)
 - [ ] Products, barcodes, units and prices
 - [ ] Product import from spreadsheet
 - [ ] Exit test: all products are loaded
