@@ -22,6 +22,7 @@ from accounts.api import employee_router, router as auth_router
 from catalog.api import router as catalog_router
 from catalog.checkout_api import router as checkout_router
 from credit.api import router as credit_router
+from inventory.api import router as inventory_router
 from organizations.api import router as branches_router
 from sales.api import router as sales_router
 
@@ -32,6 +33,7 @@ api.add_router('/employees', employee_router)
 api.add_router('/branches', branches_router)
 api.add_router('/checkout', checkout_router)
 api.add_router('/credit', credit_router)
+api.add_router('/inventory', inventory_router)
 api.add_router('/sales', sales_router)
 api.add_router('', catalog_router)
 

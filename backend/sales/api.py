@@ -18,6 +18,10 @@ from catalog.pricing import (
 )
 from core.permissions import require_roles
 from core.security import require_csrf_token
+from inventory.services import (
+    InsufficientStockError,
+    InventoryRuleViolation,
+)
 from organizations.models import Branch
 
 from .models import Sale
@@ -46,6 +50,8 @@ class SaleLineOutput(Schema):
     sku: str
     product_name: str
     unit_name: str
+    base_unit: str
+    unit_factor: Decimal
     quantity: Decimal
     price_tier: str
     unit_price: Decimal
@@ -118,6 +124,8 @@ def _sale_output(sale: Sale) -> dict:
                 'sku': line.sku,
                 'product_name': line.product_name,
                 'unit_name': line.unit_name,
+                'base_unit': line.base_unit,
+                'unit_factor': line.unit_factor,
                 'quantity': line.quantity,
                 'price_tier': line.price_tier,
                 'unit_price': line.unit_price,
@@ -175,6 +183,8 @@ def create_cash_sale(request: HttpRequest, payload: CashSaleInput):
             total=total,
             cash_received=payload.cash_received,
         )
+    except (InsufficientStockError, InventoryRuleViolation) as exc:
+        raise HttpError(409, str(exc)) from exc
     except IntegrityError:
         existing = Sale.objects.filter(
             business_id=request.user.business_id,

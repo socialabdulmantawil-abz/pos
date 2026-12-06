@@ -36,9 +36,21 @@ deferred.
 
 - The initial completed-sale flow accepts cash only. Save the quoted item
   details and the cash received; calculate any change due.
-- Do not apply discounts, taxes, or inventory deductions in this first sales
-  flow. BIR/VAT, other payment methods, split tenders, receipts, and offline
-  sync remain deferred.
+- A completed sale deducts inventory at the same time. Reject the entire sale
+  if any item would take branch stock below zero.
+- Do not apply discounts or taxes in this first sales flow. BIR/VAT, other
+  payment methods, split tenders, receipts, and offline sync remain deferred.
+
+## Inventory
+
+- Track each product's stock separately for each branch, in the product's base
+  unit.
+- Record opening stock and subsequent adjustments as an auditable movement
+  history. Only owners and managers may record these movements; managers must
+  be assigned to the branch.
+- Convert sold product units to the base unit using the configured unit factor.
+- Stock starts at zero until opening stock is recorded. A product's base unit
+  cannot be changed after inventory has been initialized.
 
 ## Wholesale
 

@@ -1,6 +1,6 @@
 # Project Status
 
-**Current phase:** Month 2: Cash-only sales recording (in progress)
+**Current phase:** Month 2: Inventory ledger (in progress)
 **Last updated:** 2026-12-06
 
 ## Progress
@@ -28,9 +28,12 @@
   repayments, idempotent API requests, and one-time 15% overdue reductions are
   merged in PR #10. The credit migration is not applied to Neon.
 - Cash-only sale recording with line-item price snapshots and cash-change
-  calculation is implemented and validated on `phase2/sales-persistence`.
-  Inventory deductions, discounts, receipts, and non-cash tenders remain
-  deferred.
+  calculation is merged in PR #11.
+- Branch-level inventory and atomic stock deduction during sales are in
+  progress on `phase2/inventory-ledger`; implementation and validation are
+  complete, pending review and merge. Stock starts at zero and sales that
+  exceed available stock are rejected. The inventory migration is not applied
+  to Neon.
 - BIR/VAT work is deferred until the store begins operating.
 - Neon Postgres is linked to the `production` branch; Django now loads the
   pooled connection URL from `.env.local`.
@@ -66,7 +69,8 @@
 - [x] Price quote API using branch pricing and the confirmed quantity-25
       wholesale threshold
 - [x] Customer credit ledger and repayment workflows implemented and merged
-- [ ] Cash-only sales persistence implemented and validated; review and merge
-      pending
+- [x] Cash-only sales persistence implemented and merged
+- [ ] Branch-level inventory ledger and sale deductions implemented and
+      validated; review and merge pending
 - [ ] Payment methods, discounts, receipts, and offline sync (deferred pending
       owner decisions)
