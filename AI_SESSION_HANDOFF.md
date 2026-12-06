@@ -2,6 +2,20 @@
 
 Add the newest entry at the top.
 
+## 2026-12-06: cash-only sales recording
+
+- **Done:** Confirmed the customer credit ledger was merged in PR #10 and
+  started `phase2/sales-persistence` from the updated `origin/main`. Reused
+  checkout price calculation for a cash-only sale API that persists immutable
+  line snapshots, cash received, and computed change. Inventory deductions,
+  discounts, receipts, non-cash tenders, and offline sync remain out of scope.
+  All 69 Django tests pass; `npm run build` and
+  `makemigrations --check --dry-run` pass.
+- **In progress:** Final diff review, commit, and push of the sales branch.
+- **Problems:** None.
+- **Next:** Push for review and merge. Do not apply sales or credit migrations
+  to Neon without explicit approval.
+
 ## 2026-12-06: customer credit ledger
 
 - **Done:** Implemented business-scoped customer and credit-account records,

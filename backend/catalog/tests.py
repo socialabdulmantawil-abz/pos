@@ -10,6 +10,7 @@ from accounts.models import User, UserBranch
 from catalog.credit import has_paid_required_utang, increased_utang_limit
 from catalog.models import Barcode, Category, Price, Product, ProductUnit
 from organizations.models import Branch, Business
+from sales.models import Sale
 
 
 class ProductUniquenessTests(TestCase):
@@ -674,6 +675,188 @@ class CheckoutCoreAPITests(TestCase):
         )
 
         self.assertEqual(response.status_code, 400)
+
+    def test_cash_sale_persists_price_snapshots_and_computes_change(self):
+        self.add_price(Price.RETAIL, '50.00', '1')
+        self.client.force_login(self.cashier)
+
+        response = self.client.post(
+            '/api/v1/sales/',
+            data={
+                'branch_id': str(self.branch.id),
+                'items': [
+                    {'product_unit_id': str(self.unit.id), 'quantity': '1.500'},
+                ],
+                'cash_received': '100.00',
+                'request_id': 'ec13d88c-304d-4617-962c-7c0684e69a0a',
+            },
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200, response.content)
+        sale = Sale.objects.get(id=response.json()['id'])
+        line = sale.items.get()
+        self.assertEqual(sale.cashier, self.cashier)
+        self.assertEqual(sale.branch, self.branch)
+        self.assertEqual(sale.total, Decimal('75.00'))
+        self.assertEqual(sale.cash_received, Decimal('100.00'))
+        self.assertEqual(sale.change_due, Decimal('25.00'))
+        self.assertEqual(line.quantity, Decimal('1.500'))
+        self.assertEqual(line.unit_price, Decimal('50.00'))
+        self.assertEqual(line.line_total, Decimal('75.00'))
+        self.assertEqual(line.product_name, 'Rice')
+
+        self.product.name = 'Rice renamed'
+        self.product.save(update_fields=['name'])
+        detail = self.client.get(f'/api/v1/sales/{sale.id}')
+        self.assertEqual(detail.status_code, 200, detail.content)
+        self.assertEqual(detail.json()['items'][0]['product_name'], 'Rice')
+
+    def test_cash_sale_aggregates_items_and_retry_does_not_duplicate_sale(self):
+        self.add_price(Price.RETAIL, '50.00', '1')
+        self.add_price(Price.WHOLESALE, '45.00', '25')
+        self.client.force_login(self.cashier)
+        payload = {
+            'branch_id': str(self.branch.id),
+            'items': [
+                {'product_unit_id': str(self.unit.id), 'quantity': '12'},
+                {'product_unit_id': str(self.unit.id), 'quantity': '13'},
+            ],
+            'cash_received': '1200.00',
+            'request_id': '22c82287-bf70-4afd-b7d7-476cde432d70',
+        }
+
+        first = self.client.post(
+            '/api/v1/sales/',
+            data=payload,
+            content_type='application/json',
+        )
+        retry = self.client.post(
+            '/api/v1/sales/',
+            data=payload,
+            content_type='application/json',
+        )
+
+        self.assertEqual(first.status_code, 200, first.content)
+        self.assertEqual(retry.status_code, 200, retry.content)
+        self.assertEqual(first.json()['id'], retry.json()['id'])
+        self.assertEqual(first.json()['total'], '1125.00')
+        self.assertEqual(first.json()['change_due'], '75.00')
+        self.assertEqual(len(first.json()['items']), 1)
+        self.assertEqual(first.json()['items'][0]['quantity'], '25.000')
+        self.assertEqual(first.json()['items'][0]['price_tier'], 'wholesale')
+        self.assertEqual(Sale.objects.count(), 1)
+        self.assertEqual(Sale.objects.get().items.count(), 1)
+
+    def test_cash_sale_rejects_insufficient_cash_and_reused_request_payload(self):
+        self.add_price(Price.RETAIL, '50.00', '1')
+        self.client.force_login(self.cashier)
+        payload = {
+            'branch_id': str(self.branch.id),
+            'items': [{'product_unit_id': str(self.unit.id), 'quantity': '2'}],
+            'cash_received': '99.99',
+            'request_id': 'd289dc08-b5be-47f0-bca5-5472b1d0e35a',
+        }
+
+        insufficient = self.client.post(
+            '/api/v1/sales/',
+            data=payload,
+            content_type='application/json',
+        )
+        self.assertEqual(insufficient.status_code, 400)
+        self.assertFalse(Sale.objects.exists())
+
+        payload['cash_received'] = '100.00'
+        created = self.client.post(
+            '/api/v1/sales/',
+            data=payload,
+            content_type='application/json',
+        )
+        payload['cash_received'] = '101.00'
+        conflict = self.client.post(
+            '/api/v1/sales/',
+            data=payload,
+            content_type='application/json',
+        )
+
+        self.assertEqual(created.status_code, 200, created.content)
+        self.assertEqual(conflict.status_code, 409)
+        self.assertEqual(Sale.objects.count(), 1)
+
+    def test_cash_sale_requires_assigned_branch_and_cannot_sell_other_business_unit(self):
+        self.add_price(Price.RETAIL, '50.00', '1')
+        self.client.force_login(self.cashier)
+        payload = {
+            'branch_id': str(self.other_branch.id),
+            'items': [{'product_unit_id': str(self.unit.id), 'quantity': '1'}],
+            'cash_received': '50.00',
+            'request_id': 'ddee178f-77f6-484e-91fd-9a7cd26362c1',
+        }
+
+        wrong_branch = self.client.post(
+            '/api/v1/sales/',
+            data=payload,
+            content_type='application/json',
+        )
+        self.assertEqual(wrong_branch.status_code, 403)
+
+        other_category = Category.objects.create(
+            business=self.other_business,
+            name='Other',
+        )
+        other_product = Product.objects.create(
+            business=self.other_business,
+            sku='OTHER-001',
+            name='Other',
+            category=other_category,
+            base_unit='pc',
+        )
+        other_unit = ProductUnit.objects.create(
+            business=self.other_business,
+            product=other_product,
+            name='pc',
+            factor='1',
+            is_base=True,
+        )
+        payload['branch_id'] = str(self.branch.id)
+        payload['items'] = [
+            {'product_unit_id': str(other_unit.id), 'quantity': '1'},
+        ]
+        wrong_business = self.client.post(
+            '/api/v1/sales/',
+            data=payload,
+            content_type='application/json',
+        )
+        self.assertEqual(wrong_business.status_code, 404)
+        self.assertFalse(Sale.objects.exists())
+
+    def test_owner_can_sell_at_any_active_branch_and_sales_are_business_scoped(self):
+        self.add_price(Price.RETAIL, '50.00', '1')
+        self.client.force_login(self.owner)
+
+        response = self.client.post(
+            '/api/v1/sales/',
+            data={
+                'branch_id': str(self.other_branch.id),
+                'items': [{'product_unit_id': str(self.unit.id), 'quantity': '1'}],
+                'cash_received': '50.00',
+                'request_id': '1936fdb0-74e0-448f-8046-ff96a8c231ca',
+            },
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+
+        other_owner = User.objects.create_user(
+            employee_number='OWNER-B',
+            business=self.other_business,
+            pin='123456',
+            full_name='Other Owner',
+            role=User.ROLE_OWNER,
+        )
+        self.client.force_login(other_owner)
+        detail = self.client.get(f"/api/v1/sales/{response.json()['id']}")
+
+        self.assertEqual(detail.status_code, 404)
 
     def test_utang_policy_helpers_apply_confirmed_threshold_and_growth(self):
         self.assertFalse(has_paid_required_utang(Decimal('1000'), Decimal('749.99')))

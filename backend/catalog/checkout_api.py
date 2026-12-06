@@ -16,8 +16,11 @@ from .credit import (
     UTANG_REPAYMENT_OPTIONS,
     UTANG_REPAYMENT_THRESHOLD,
 )
-from .models import ProductUnit
-from .pricing import PriceNotFoundError, calculate_line_total, quote_unit_price
+from .pricing import (
+    PriceNotFoundError,
+    ProductUnitNotFoundError,
+    quote_checkout_items,
+)
 
 
 router = Router()
@@ -80,47 +83,19 @@ def _branch_for_quote(request: HttpRequest, branch_id: UUID) -> Branch:
 @router.post('/quote', response=QuoteOutput, auth=django_auth)
 def quote_checkout(request: HttpRequest, payload: QuoteInput):
     branch = _branch_for_quote(request, payload.branch_id)
-    quantities: dict[UUID, Decimal] = {}
-    for item in payload.items:
-        quantities[item.product_unit_id] = (
-            quantities.get(item.product_unit_id, Decimal('0')) + item.quantity
+    try:
+        lines, total = quote_checkout_items(
+            request.user.business_id,
+            branch.id,
+            (
+                (item.product_unit_id, item.quantity)
+                for item in payload.items
+            ),
         )
-
-    units = {
-        unit.id: unit
-        for unit in ProductUnit.objects.select_related('product').filter(
-            id__in=quantities,
-            business_id=request.user.business_id,
-            product__business_id=request.user.business_id,
-            product__is_active=True,
-        )
-    }
-    if len(units) != len(quantities):
+    except ProductUnitNotFoundError:
         raise HttpError(404, 'Product unit not found')
-
-    lines = []
-    total = Decimal('0.00')
-    for unit_id, quantity in quantities.items():
-        unit = units[unit_id]
-        try:
-            price, tier = quote_unit_price(unit, branch.id, quantity)
-        except PriceNotFoundError as exc:
-            raise HttpError(
-                400,
-                f'No effective price is configured for {unit.product.sku}',
-            ) from exc
-        line_total = calculate_line_total(quantity, price.amount)
-        total += line_total
-        lines.append({
-            'product_unit_id': unit.id,
-            'sku': unit.product.sku,
-            'product_name': unit.product.name,
-            'unit_name': unit.name,
-            'quantity': quantity,
-            'price_tier': tier,
-            'unit_price': price.amount,
-            'line_total': line_total,
-        })
+    except PriceNotFoundError as exc:
+        raise HttpError(400, str(exc)) from exc
 
     return {'branch_id': branch.id, 'lines': lines, 'total': total}
 

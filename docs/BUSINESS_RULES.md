@@ -32,6 +32,14 @@ deferred.
   same business.
 - No interest or fees are charged.
 
+## Checkout and sales
+
+- The initial completed-sale flow accepts cash only. Save the quoted item
+  details and the cash received; calculate any change due.
+- Do not apply discounts, taxes, or inventory deductions in this first sales
+  flow. BIR/VAT, other payment methods, split tenders, receipts, and offline
+  sync remain deferred.
+
 ## Wholesale
 
 - Wholesale pricing applies when the purchased quantity is at least 25 units.
