@@ -10,6 +10,10 @@
 - Owner/HR employee management, PIN reset, branch assignment, role
   enforcement, and branch access are implemented and tested.
 - Branches are scoped to the signed-in business; only the owner can manage them.
+- Categories, products, units, barcodes, and price history APIs are implemented
+  with business isolation and Month 1 role/price permissions.
+- Owner-authorized price changes and owner-only price-permission grants are
+  implemented and tested.
 - Neon Postgres is linked to the `production` branch; Django now loads the
   pooled connection URL from `.env.local`.
 - All initial migrations are applied to Neon production and verified through
@@ -31,8 +35,8 @@
       Neon branch, then applied to Neon production)
 - [x] Logins and roles (authentication, lockout, PIN flows, and role enforcement)
 - [x] Branches
-- [ ] Employee APIs (implemented and tested; owner approval/pull request
-      synchronization pending)
-- [ ] Products, barcodes, units and prices
+- [x] Employee APIs
+- [ ] Products, barcodes, units and prices (catalog APIs implemented; owner
+      approval/pull request synchronization pending)
 - [ ] Product import from spreadsheet
 - [ ] Exit test: all products are loaded

@@ -380,4 +380,28 @@ class EmployeeAPITests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.hr.refresh_from_db()
         self.assertEqual(self.hr.role, User.ROLE_HR)
+
+    def test_owner_can_authorize_price_changes(self):
+        self.client.force_login(self.owner)
+
+        response = self.client.patch(
+            f'/api/v1/employees/{self.cashier.id}/price-permission',
+            data={'can_change_prices': True},
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.cashier.refresh_from_db()
+        self.assertTrue(self.cashier.can_change_prices)
+
+    def test_non_owner_cannot_authorize_price_changes(self):
+        self.client.force_login(self.hr)
+
+        response = self.client.patch(
+            f'/api/v1/employees/{self.cashier.id}/price-permission',
+            data={'can_change_prices': True},
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 403)
 # Create your tests here.

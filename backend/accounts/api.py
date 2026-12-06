@@ -48,6 +48,10 @@ class PinResetInput(Schema):
     new_pin: str
 
 
+class PricePermissionInput(Schema):
+    can_change_prices: bool
+
+
 class MessageOutput(Schema):
     detail: str
 
@@ -331,3 +335,21 @@ def reset_employee_pin(
         ]
     )
     return {'detail': 'PIN reset'}
+
+
+@employee_router.patch(
+    '/{employee_id}/price-permission',
+    response=EmployeeOutput,
+    auth=django_auth,
+)
+def update_price_permission(
+    request: HttpRequest,
+    employee_id: UUID,
+    payload: PricePermissionInput,
+):
+    require_csrf_token(request)
+    require_roles(request.user, User.ROLE_OWNER)
+    employee = _employee_for_business(employee_id, request.user.business_id)
+    employee.can_change_prices = payload.can_change_prices
+    employee.save(update_fields=['can_change_prices', 'updated_at'])
+    return _employee_output(employee)

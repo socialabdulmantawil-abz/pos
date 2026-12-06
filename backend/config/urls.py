@@ -19,6 +19,7 @@ from django.urls import path
 from ninja import NinjaAPI
 
 from accounts.api import employee_router, router as auth_router
+from catalog.api import router as catalog_router
 from organizations.api import router as branches_router
 
 
@@ -26,6 +27,7 @@ api = NinjaAPI(title='POS API', version='1.0.0')
 api.add_router('/auth', auth_router)
 api.add_router('/employees', employee_router)
 api.add_router('/branches', branches_router)
+api.add_router('', catalog_router)
 
 urlpatterns = [
     path('admin/', admin.site.urls),
