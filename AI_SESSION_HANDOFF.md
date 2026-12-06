@@ -2,6 +2,21 @@
 
 Add the newest entry at the top.
 
+## 2026-12-06: Neon production migration
+
+- **Done:** Created manual snapshot `pre-django-migrations-20261206`
+  (`snap-curly-wave-bdj2cw28`, expires 2026-12-13 16:00 UTC), restored it to a
+  disposable branch and verified the restored database was queryable, then
+  removed that branch. Applied all Django migrations to Neon `production` with
+  a direct connection; `showmigrations` reports all applied. Django's pooled
+  connection reads PostgreSQL 18.7 and 23 migration records; `npm run build`,
+  `makemigrations --check --dry-run`, and `/admin/login/` (HTTP 200) pass.
+  Production had no app tables before migration and still has no user or
+  product records. The migration-test branch expires 2026-12-13 15:30 UTC.
+- **Problems:** None.
+- **Next:** Continue Month 1 role/permission enforcement and branch/employee
+  APIs.
+
 ## 2026-12-06: Neon migration testing
 
 - **Done:** Created schema-only Neon branch `migration-test-20261206`
