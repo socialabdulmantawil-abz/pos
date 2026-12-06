@@ -2,6 +2,18 @@
 
 Add the newest entry at the top.
 
+## 2026-12-06: catalog and price APIs
+
+- **Done:** Implemented category, product, unit, barcode, barcode lookup, and
+  price-history APIs with business scoping, role enforcement, duplicate
+  protection, and owner-authorized price permissions. Added 36 passing Django
+  tests, confirmed no migration changes, and passed `npm run build`. Committed
+  the implementation as `68b4e36` and pushed branch `phase1/catalog-api`.
+- **Problems:** None.
+- **Next:** Review and merge the catalog branch, then implement the spreadsheet
+  product import preview and commit flow. Real product loading remains blocked
+  until the owner provides the source list.
+
 ## 2026-12-06: role, branch, and employee APIs
 
 - **Done:** Implemented and tested role-protected employee and branch APIs,
