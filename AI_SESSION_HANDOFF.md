@@ -2,6 +2,19 @@
 
 Add the newest entry at the top.
 
+## 2026-12-06: product CSV import
+
+- **Done:** Implemented owner-only CSV preview and commit APIs for products,
+  categories, base units, barcodes, retail/wholesale prices, case units, and
+  unit costs. Preview reports row-numbered errors without saving; commit
+  revalidates and saves atomically. Added `products_template.csv`. Added import
+  tests; 41 Django tests pass, no migrations are pending, and `npm run build`
+  passes. Committed `ff5a912` and pushed `phase1/product-import`.
+- **Problems:** Real product loading is blocked until the source list is
+  provided.
+- **Next:** Review and merge the import branch, load and spot-check the owner's
+  real product list, then run the Month 1 exit test and approve progression.
+
 ## 2026-12-06: catalog and price APIs
 
 - **Done:** Implemented category, product, unit, barcode, barcode lookup, and
