@@ -21,6 +21,17 @@ pooled connection URL for normal requests; use a direct connection when
 applying migrations. Run `npm run build` from an activated project virtual
 environment to run Django's system checks.
 
+## Running tests
+
+Run Django test discovery from the backend directory so it finds each
+installed app's `tests.py`:
+
+```powershell
+Push-Location backend
+python manage.py test
+Pop-Location
+```
+
 ## Where files go
 
 | File | Location | Purpose |
