@@ -9,6 +9,9 @@ Status is Proposed or Approved. Only the owner approves.
 | 2026-12-06 | Wholesale price depends on quantity | Approved |
 | 2026-12-06 | Only owner-authorized people change prices | Approved |
 | 2026-12-06 | Sign in with employee number and PIN, issued after HR registration | Approved |
+| 2026-12-06 | Wholesale prices apply at a minimum quantity of 25 | Approved |
+| 2026-12-06 | Utang is due in one month or four weekly installments; 75% of the previous balance must be paid before any new utang; timely payments increase the PHP 20,000 initial limit by 15% | Approved |
+| 2026-12-06 | Defer BIR registration and VAT implementation until the store begins operating | Approved |
 | 2026-12-05 | One modular Django Ninja backend with PostgreSQL on Neon | Proposed |
 | 2026-12-05 | Next.js with Tauri for checkout lanes | Proposed |
 | 2026-12-05 | Dexie.js offline sales queue | Proposed |

@@ -1,0 +1,51 @@
+sku,name,name_fil,category,base_unit,barcode,cost,retail_price,wholesale_min_qty,wholesale_price,case_name,case_factor,case_retail_price,discount_type,vat_status
+ITEM-001,Sinandomeng Rice (25kg),,Rice and Grains,sack,ITEM-001,1180.00,1325.00,25,1260.00,,,,none,vatable
+ITEM-002,Jasmine Rice (25kg),,Rice and Grains,sack,ITEM-002,1250.00,1400.00,25,1330.00,,,,none,vatable
+ITEM-003,Dinorado Rice (25kg),,Rice and Grains,sack,ITEM-003,1320.00,1475.00,25,1400.00,,,,none,vatable
+ITEM-004,Well-Milled Rice (25kg),,Rice and Grains,sack,ITEM-004,1100.00,1225.00,25,1170.00,,,,none,vatable
+ITEM-005,Sinandomeng Rice (per kg),,Rice and Grains,kg,ITEM-005,48.00,56.00,25,52.00,,,,none,vatable
+ITEM-006,Jasmine Rice (per kg),,Rice and Grains,kg,ITEM-006,52.00,60.00,25,56.00,,,,none,vatable
+ITEM-007,Dinorado Rice (per kg),,Rice and Grains,kg,ITEM-007,55.00,64.00,25,59.00,,,,none,vatable
+ITEM-008,Well-Milled Rice (per kg),,Rice and Grains,kg,ITEM-008,45.00,52.00,25,48.50,,,,none,vatable
+ITEM-009,Malagkit / Glutinous Rice (per kg),,Rice and Grains,kg,ITEM-009,62.00,75.00,25,68.00,,,,none,vatable
+ITEM-010,Brown Rice (per kg),,Rice and Grains,kg,ITEM-010,65.00,78.00,25,71.00,,,,none,vatable
+ITEM-011,Corn Grits / Mais #14 (per kg),,Rice and Grains,kg,ITEM-011,38.00,46.00,25,42.00,,,,none,vatable
+ITEM-012,Monggo Green Beans (per kg),,Rice and Grains,kg,ITEM-012,95.00,115.00,25,105.00,,,,none,vatable
+ITEM-013,All-Purpose Flour 1kg,,Baking and Flour,pack,ITEM-013,54.00,65.00,25,59.00,,,,none,vatable
+ITEM-014,All-Purpose Flour 500g,,Baking and Flour,pack,ITEM-014,29.00,36.00,25,32.50,,,,none,vatable
+ITEM-015,Bread Flour 1kg,,Baking and Flour,pack,ITEM-015,60.00,72.00,25,66.00,,,,none,vatable
+ITEM-016,Cornstarch 400g,,Baking and Flour,pack,ITEM-016,28.00,35.00,25,31.50,,,,none,vatable
+ITEM-017,Glutinous Rice Flour 500g,,Baking and Flour,pack,ITEM-017,42.00,52.00,25,47.00,,,,none,vatable
+ITEM-018,Rolled Oats 800g,,Baking and Flour,pack,ITEM-018,98.00,118.00,25,108.00,,,,none,vatable
+ITEM-019,Instant Oats 400g,,Baking and Flour,pack,ITEM-019,56.00,68.00,25,62.00,,,,none,vatable
+ITEM-020,Bread Crumbs 230g,,Baking and Flour,pack,ITEM-020,36.00,45.00,25,40.50,,,,none,vatable
+ITEM-021,Lucky Me! Pancit Canton Original 80g,,Noodles and Pasta,pack,ITEM-021,12.25,15.00,25,13.50,,,,none,vatable
+ITEM-022,Lucky Me! Pancit Canton Kalamansi 80g,,Noodles and Pasta,pack,ITEM-022,12.25,15.00,25,13.50,,,,none,vatable
+ITEM-023,Lucky Me! Pancit Canton Chilimansi 80g,,Noodles and Pasta,pack,ITEM-023,12.25,15.00,25,13.50,,,,none,vatable
+ITEM-024,Lucky Me! Pancit Canton Sweet & Spicy 80g,,Noodles and Pasta,pack,ITEM-024,12.25,15.00,25,13.50,,,,none,vatable
+ITEM-025,Lucky Me! Pancit Canton Extra Hot Chili 80g,,Noodles and Pasta,pack,ITEM-025,12.25,15.00,25,13.50,,,,none,vatable
+ITEM-026,Lucky Me! Instant Mami Chicken 55g,,Noodles and Pasta,pack,ITEM-026,8.75,11.00,25,9.75,,,,none,vatable
+ITEM-027,Lucky Me! Instant Mami Beef 55g,,Noodles and Pasta,pack,ITEM-027,8.75,11.00,25,9.75,,,,none,vatable
+ITEM-028,Lucky Me! Supreme Bulalo Cup 60g,,Noodles and Pasta,pc,ITEM-028,22.00,27.00,25,24.50,,,,none,vatable
+ITEM-029,Lucky Me! Supreme Batchoy Cup 60g,,Noodles and Pasta,pc,ITEM-029,22.00,27.00,25,24.50,,,,none,vatable
+ITEM-030,Payless Xtra Big Pancit Canton Original 130g,,Noodles and Pasta,pack,ITEM-030,16.50,20.00,25,18.25,,,,none,vatable
+ITEM-031,Payless Xtra Big Pancit Canton Kalamansi 130g,,Noodles and Pasta,pack,ITEM-031,16.50,20.00,25,18.25,,,,none,vatable
+ITEM-032,Quickchow Instant Mami Beef 55g,,Noodles and Pasta,pack,ITEM-032,8.25,10.50,25,9.25,,,,none,vatable
+ITEM-033,Nissin Cup Noodles Seafood 40g,,Noodles and Pasta,pc,ITEM-033,20.50,25.00,25,22.75,,,,none,vatable
+ITEM-034,Nissin Cup Noodles Beef 40g,,Noodles and Pasta,pc,ITEM-034,20.50,25.00,25,22.75,,,,none,vatable
+ITEM-035,Nissin Yakisoba Savory Beef 56g,,Noodles and Pasta,pack,ITEM-035,13.00,16.00,25,14.50,,,,none,vatable
+ITEM-036,Nissin Yakisoba Spicy Chicken 56g,,Noodles and Pasta,pack,ITEM-036,13.00,16.00,25,14.50,,,,none,vatable
+ITEM-037,Jin Ramen Mild 120g,,Noodles and Pasta,pack,ITEM-037,42.00,52.00,25,47.00,,,,none,vatable
+ITEM-038,Shin Ramyun Noodle Soup 120g,,Noodles and Pasta,pack,ITEM-038,48.00,58.00,25,53.00,,,,none,vatable
+ITEM-039,Royal Spaghetti Pasta 900g,,Noodles and Pasta,pack,ITEM-039,82.00,98.00,25,90.00,,,,none,vatable
+ITEM-040,Fiesta Spaghetti Pasta 900g,,Noodles and Pasta,pack,ITEM-040,76.00,92.00,25,84.00,,,,none,vatable
+ITEM-041,El Real Elbow Macaroni 400g,,Noodles and Pasta,pack,ITEM-041,38.00,46.00,25,42.00,,,,none,vatable
+ITEM-042,Bihon Cornstarch Noodles 454g,,Noodles and Pasta,pack,ITEM-042,45.00,55.00,25,50.00,,,,none,vatable
+ITEM-043,Sotanghon Vermicelli Noodles 250g,,Noodles and Pasta,pack,ITEM-043,48.00,58.00,25,53.00,,,,none,vatable
+ITEM-044,Canton Flour Stick Noodles 454g,,Noodles and Pasta,pack,ITEM-044,52.00,64.00,25,58.00,,,,none,vatable
+ITEM-045,Misua Dried Noodles 150g,,Noodles and Pasta,pack,ITEM-045,18.00,23.00,25,20.50,,,,none,vatable
+ITEM-046,555 Sardines in Tomato Sauce 155g,,Canned Goods,can,ITEM-046,21.50,26.00,25,23.75,,,,none,vatable
+ITEM-047,555 Sardines Spicy Tomato Sauce 155g,,Canned Goods,can,ITEM-047,22.00,26.50,25,24.25,,,,none,vatable
+ITEM-048,Ligo Sardines in Tomato Sauce 155g,,Canned Goods,can,ITEM-048,22.00,26.50,25,24.25,,,,none,vatable
+ITEM-049,Mega Sardines in Tomato Sauce 155g,,Canned Goods,can,ITEM-049,21.50,26.00,25,23.75,,,,none,vatable
+ITEM-050,Mega Sardines Chili 155g,,Canned Goods,can,ITEM-050,22.00,26.50,25,24.25,,,,none,vatable

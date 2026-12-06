@@ -1,0 +1,301 @@
+barcode,name,unit,cost,retail_price,wholesale_price
+ITEM-001,Sinandomeng Rice (25kg),sack,1180.00,1325.00,1260.00
+ITEM-002,Jasmine Rice (25kg),sack,1250.00,1400.00,1330.00
+ITEM-003,Dinorado Rice (25kg),sack,1320.00,1475.00,1400.00
+ITEM-004,Well-Milled Rice (25kg),sack,1100.00,1225.00,1170.00
+ITEM-005,Sinandomeng Rice (per kg),kg,48.00,56.00,52.00
+ITEM-006,Jasmine Rice (per kg),kg,52.00,60.00,56.00
+ITEM-007,Dinorado Rice (per kg),kg,55.00,64.00,59.00
+ITEM-008,Well-Milled Rice (per kg),kg,45.00,52.00,48.50
+ITEM-009,Malagkit / Glutinous Rice (per kg),kg,62.00,75.00,68.00
+ITEM-010,Brown Rice (per kg),kg,65.00,78.00,71.00
+ITEM-011,Corn Grits / Mais #14 (per kg),kg,38.00,46.00,42.00
+ITEM-012,Monggo Green Beans (per kg),kg,95.00,115.00,105.00
+ITEM-013,All-Purpose Flour 1kg,pack,54.00,65.00,59.00
+ITEM-014,All-Purpose Flour 500g,pack,29.00,36.00,32.50
+ITEM-015,Bread Flour 1kg,pack,60.00,72.00,66.00
+ITEM-016,Cornstarch 400g,pack,28.00,35.00,31.50
+ITEM-017,Glutinous Rice Flour 500g,pack,42.00,52.00,47.00
+ITEM-018,Rolled Oats 800g,pack,98.00,118.00,108.00
+ITEM-019,Instant Oats 400g,pack,56.00,68.00,62.00
+ITEM-020,Bread Crumbs 230g,pack,36.00,45.00,40.50
+ITEM-021,Lucky Me! Pancit Canton Original 80g,pack,12.25,15.00,13.50
+ITEM-022,Lucky Me! Pancit Canton Kalamansi 80g,pack,12.25,15.00,13.50
+ITEM-023,Lucky Me! Pancit Canton Chilimansi 80g,pack,12.25,15.00,13.50
+ITEM-024,Lucky Me! Pancit Canton Sweet & Spicy 80g,pack,12.25,15.00,13.50
+ITEM-025,Lucky Me! Pancit Canton Extra Hot Chili 80g,pack,12.25,15.00,13.50
+ITEM-026,Lucky Me! Instant Mami Chicken 55g,pack,8.75,11.00,9.75
+ITEM-027,Lucky Me! Instant Mami Beef 55g,pack,8.75,11.00,9.75
+ITEM-028,Lucky Me! Supreme Bulalo Cup 60g,pc,22.00,27.00,24.50
+ITEM-029,Lucky Me! Supreme Batchoy Cup 60g,pc,22.00,27.00,24.50
+ITEM-030,Payless Xtra Big Pancit Canton Original 130g,pack,16.50,20.00,18.25
+ITEM-031,Payless Xtra Big Pancit Canton Kalamansi 130g,pack,16.50,20.00,18.25
+ITEM-032,Quickchow Instant Mami Beef 55g,pack,8.25,10.50,9.25
+ITEM-033,Nissin Cup Noodles Seafood 40g,pc,20.50,25.00,22.75
+ITEM-034,Nissin Cup Noodles Beef 40g,pc,20.50,25.00,22.75
+ITEM-035,Nissin Yakisoba Savory Beef 56g,pack,13.00,16.00,14.50
+ITEM-036,Nissin Yakisoba Spicy Chicken 56g,pack,13.00,16.00,14.50
+ITEM-037,Jin Ramen Mild 120g,pack,42.00,52.00,47.00
+ITEM-038,Shin Ramyun Noodle Soup 120g,pack,48.00,58.00,53.00
+ITEM-039,Royal Spaghetti Pasta 900g,pack,82.00,98.00,90.00
+ITEM-040,Fiesta Spaghetti Pasta 900g,pack,76.00,92.00,84.00
+ITEM-041,El Real Elbow Macaroni 400g,pack,38.00,46.00,42.00
+ITEM-042,Bihon Cornstarch Noodles 454g,pack,45.00,55.00,50.00
+ITEM-043,Sotanghon Vermicelli Noodles 250g,pack,48.00,58.00,53.00
+ITEM-044,Canton Flour Stick Noodles 454g,pack,52.00,64.00,58.00
+ITEM-045,Misua Dried Noodles 150g,pack,18.00,23.00,20.50
+ITEM-046,555 Sardines in Tomato Sauce 155g,can,21.50,26.00,23.75
+ITEM-047,555 Sardines Spicy Tomato Sauce 155g,can,22.00,26.50,24.25
+ITEM-048,Ligo Sardines in Tomato Sauce 155g,can,22.00,26.50,24.25
+ITEM-049,Mega Sardines in Tomato Sauce 155g,can,21.50,26.00,23.75
+ITEM-050,Mega Sardines Chili 155g,can,22.00,26.50,24.25
+ITEM-051,Young's Town Sardines 155g,can,20.50,25.00,22.75
+ITEM-052,Century Tuna Flakes in Oil 155g,can,33.50,40.00,36.75
+ITEM-053,Century Tuna Hot & Spicy 155g,can,34.50,41.50,38.00
+ITEM-054,Century Tuna Caldereta 155g,can,34.50,41.50,38.00
+ITEM-055,555 Tuna Afritada 155g,can,26.50,32.00,29.25
+ITEM-056,555 Tuna Mechado 155g,can,26.50,32.00,29.25
+ITEM-057,San Marino Corned Tuna 150g,can,32.00,38.50,35.25
+ITEM-058,Argentina Corned Beef 150g,can,36.00,43.00,39.50
+ITEM-059,Argentina Corned Beef 260g,can,59.00,70.00,64.50
+ITEM-060,Purefoods Corned Beef 150g,can,62.00,74.00,68.00
+ITEM-061,Purefoods Corned Beef 210g,can,84.00,99.00,91.50
+ITEM-062,CDO Karne Norte Classic 150g,can,28.00,34.00,31.00
+ITEM-063,Highlands Corned Beef 150g,can,44.00,53.00,48.50
+ITEM-064,Argentina Meat Loaf 150g,can,23.50,28.50,26.00
+ITEM-065,Argentina Beef Loaf 150g,can,22.50,27.50,25.00
+ITEM-066,CDO Meat Loaf 150g,can,22.50,27.50,25.00
+ITEM-067,Maling Pork Luncheon Meat 397g,can,92.00,110.00,101.00
+ITEM-068,Spam Classic Luncheon Meat 340g,can,178.00,210.00,194.00
+ITEM-069,Purefoods Vienna Sausage 130g,can,34.00,41.00,37.50
+ITEM-070,CDO Liver Spread 85g,can,21.00,26.00,23.50
+ITEM-071,Reno Liver Spread 85g,can,24.00,29.00,26.50
+ITEM-072,Del Monte Pineapple Tidbits 227g,can,34.00,41.00,37.50
+ITEM-073,Del Monte Fruit Cocktail 432g,can,68.00,82.00,75.00
+ITEM-074,Jolly Whole Mushrooms 198g,can,38.00,46.00,42.00
+ITEM-075,Mega Prime Whole Kernel Corn 425g,can,42.00,51.00,46.50
+ITEM-076,Minola Cooking Oil 1L,bottle,112.00,132.00,122.00
+ITEM-077,Minola Cooking Oil 500ml,bottle,59.00,70.00,64.50
+ITEM-078,Baguio Cooking Oil 1L,bottle,108.00,128.00,118.00
+ITEM-079,Spring Cooking Oil 350ml,bottle,42.00,50.00,46.00
+ITEM-080,Golden Fiesta Palm Oil 1L,bottle,105.00,125.00,115.00
+ITEM-081,Datu Puti Soy Sauce 1L,bottle,44.00,53.00,48.50
+ITEM-082,Datu Puti Soy Sauce 385ml,bottle,21.00,26.00,23.50
+ITEM-083,Datu Puti Soy Sauce 200ml Pouch,pack,11.50,14.50,13.00
+ITEM-084,Silver Swan Soy Sauce 1L,bottle,43.00,52.00,47.50
+ITEM-085,Silver Swan Soy Sauce 385ml,bottle,20.50,25.00,22.75
+ITEM-086,Datu Puti White Vinegar 1L,bottle,36.00,44.00,40.00
+ITEM-087,Datu Puti White Vinegar 385ml,bottle,17.50,22.00,19.75
+ITEM-088,Datu Puti White Vinegar 200ml Pouch,pack,9.50,12.00,10.75
+ITEM-089,Silver Swan Cane Vinegar 1L,bottle,35.00,43.00,39.00
+ITEM-090,Datu Puti Patis (Fish Sauce) 350ml,bottle,26.00,32.00,29.00
+ITEM-091,Rufina Patis 350ml,bottle,27.00,33.00,30.00
+ITEM-092,UFC Banana Catsup 320g,bottle,26.00,32.00,29.00
+ITEM-093,UFC Banana Catsup 550g,bottle,42.00,51.00,46.50
+ITEM-094,Del Monte Tomato Sauce Original 250g,pack,26.50,32.00,29.25
+ITEM-095,Del Monte Sweet Style Spaghetti Sauce 500g,pack,54.00,65.00,59.50
+ITEM-096,Del Monte Filipino Style Spaghetti Sauce 500g,pack,54.00,65.00,59.50
+ITEM-097,UFC Filipino Style Spaghetti Sauce 500g,pack,46.00,56.00,51.00
+ITEM-098,Mama Sita's Oyster Sauce 150g,pack,26.00,32.00,29.00
+ITEM-099,Datu Puti Oyster Sauce 150g,pack,22.00,27.00,24.50
+ITEM-100,Mang Tomas All-Around Sarsa 330g,bottle,36.00,44.00,40.00
+ITEM-101,Knorr Liquid Seasoning 130ml,bottle,38.00,46.00,42.00
+ITEM-102,Lady's Choice Real Mayonnaise 220ml,pack,78.00,94.00,86.00
+ITEM-103,Lady's Choice Sandwich Spread 220ml,pack,72.00,86.00,79.00
+ITEM-104,Star Margarine Classic 100g,tub,32.00,39.00,35.50
+ITEM-105,Dari Creme Classic Buttermilk 100g,pc,38.00,46.00,42.00
+ITEM-106,Knorr Pork Cubes (2 pcs),box,13.00,16.00,14.50
+ITEM-107,Knorr Chicken Cubes (2 pcs),box,13.00,16.00,14.50
+ITEM-108,Knorr Beef Cubes (2 pcs),box,13.00,16.00,14.50
+ITEM-109,Knorr Sinigang sa Sampalok Mix 22g,sachet,13.50,17.00,15.25
+ITEM-110,Knorr Sinigang sa Sampalok Mix 44g,sachet,25.00,31.00,28.00
+ITEM-111,Maggi Magic Sarap 8g (1 pc),sachet,4.25,5.50,4.75
+ITEM-112,Maggi Magic Sarap 50g,pack,23.00,28.00,25.50
+ITEM-113,Ajinomoto Umami Seasoning 50g,pack,14.00,18.00,16.00
+ITEM-114,Ajinomoto Ginisa Flavor Mix 40g,pack,16.00,20.00,18.00
+ITEM-115,Crispy Fry Breading Mix Original 62g,pack,17.50,22.00,19.75
+ITEM-116,Mama Sita's Caldereta Mix 50g,pack,24.00,30.00,27.00
+ITEM-117,Mama Sita's Menudo/Afritada Mix 30g,pack,22.00,27.00,24.50
+ITEM-118,White Refined Sugar (per kg),kg,76.00,88.00,82.00
+ITEM-119,Washed Brown Sugar (per kg),kg,68.00,80.00,74.00
+ITEM-120,White Sugar 500g,pack,39.00,46.00,42.50
+ITEM-121,Iodized Salt 250g,pack,10.00,14.00,12.00
+ITEM-122,Rock Salt 500g,pack,14.00,19.00,16.50
+ITEM-123,Ground Black Pepper 25g,pack,18.00,23.00,20.50
+ITEM-124,Whole Black Pepper 25g,pack,18.00,23.00,20.50
+ITEM-125,Dried Bay Leaves (Laurel) 10g,pack,12.00,16.00,14.00
+ITEM-126,Nescafe Classic Instant Coffee 2g Sachet,sachet,2.75,3.50,3.10
+ITEM-127,Nescafe Classic Instant Coffee 50g Pouch,pack,48.00,58.00,53.00
+ITEM-128,Nescafe 3-in-1 Original 28g Sachet,sachet,6.75,8.50,7.50
+ITEM-129,Nescafe Creamy White 29g Sachet,sachet,6.75,8.50,7.50
+ITEM-130,Nescafe Creamy Latte 27g Sachet,sachet,6.75,8.50,7.50
+ITEM-131,Kopiko Black 3-in-One 30g Sachet,sachet,6.50,8.00,7.25
+ITEM-132,Kopiko Blanca Twin Pack 58g,sachet,12.00,15.00,13.50
+ITEM-133,Kopiko Brown Coffee 27.5g Sachet,sachet,6.50,8.00,7.25
+ITEM-134,Great Taste White Twin Pack 50g,sachet,11.50,14.50,13.00
+ITEM-135,Great Taste Granules 50g Pouch,pack,44.00,53.00,48.50
+ITEM-136,Milo Chocolate Malt Powder 24g Sachet,sachet,8.25,10.50,9.25
+ITEM-137,Milo Chocolate Malt Powder 300g Pack,pack,94.00,112.00,103.00
+ITEM-138,Bear Brand Fortified Powdered Milk 33g Sachet,sachet,11.50,14.00,12.75
+ITEM-139,Bear Brand Fortified Powdered Milk 320g,pack,112.00,132.00,122.00
+ITEM-140,Bear Brand Fortified Powdered Milk 700g,pack,232.00,270.00,250.00
+ITEM-141,Birch Tree Fortified Milk 33g Sachet,sachet,10.25,13.00,11.50
+ITEM-142,Birch Tree Fortified Milk 300g,pack,96.00,115.00,105.00
+ITEM-143,Nido 3+ Powdered Milk 370g,pack,178.00,210.00,194.00
+ITEM-144,Alaska Evaporada Filled Milk 370ml,can,33.00,40.00,36.50
+ITEM-145,Alaska Evaporada Filled Milk 154ml,can,17.50,22.00,19.75
+ITEM-146,Alaska Condensada Sweetened 300ml,can,44.00,53.00,48.50
+ITEM-147,Angel Evaporada 410ml,can,32.00,39.00,35.50
+ITEM-148,Angel Condensada 380g,can,42.00,50.00,46.00
+ITEM-149,Nestle All Purpose Cream 250ml,pack,60.00,72.00,66.00
+ITEM-150,Alaska Crema All Purpose Cream 250ml,pack,56.00,68.00,62.00
+ITEM-151,Bear Brand Sterilized Milk 200ml,can,26.00,32.00,29.00
+ITEM-152,Chuckie Chocolate Milk Drink 110ml,pack,14.50,18.00,16.25
+ITEM-153,Yakult Probiotic Drink (5-pack),pack,46.00,55.00,50.50
+ITEM-154,Eden Original Cheese 160g,box,54.00,65.00,59.50
+ITEM-155,Eden MeltSarap Cheese 160g,box,56.00,67.00,61.50
+ITEM-156,Nature's Spring Purified Water 500ml,bottle,8.00,12.00,10.00
+ITEM-157,Nature's Spring Purified Water 1L,bottle,15.00,22.00,18.50
+ITEM-158,Absolute Distilled Water 500ml,bottle,11.00,16.00,13.50
+ITEM-159,Wilkins Distilled Water 1L,bottle,21.00,28.00,24.50
+ITEM-160,Wilkins Distilled Water 6L,bottle,72.00,90.00,81.00
+ITEM-161,Coca-Cola Original Mismo 290ml,bottle,14.50,20.00,17.00
+ITEM-162,Coca-Cola Original 1.5L,bottle,64.00,78.00,71.00
+ITEM-163,Sprite Mismo 290ml,bottle,14.50,20.00,17.00
+ITEM-164,Sprite 1.5L,bottle,64.00,78.00,71.00
+ITEM-165,Royal Tru-Orange Mismo 290ml,bottle,14.50,20.00,17.00
+ITEM-166,Royal Tru-Orange 1.5L,bottle,64.00,78.00,71.00
+ITEM-167,Mountain Dew 290ml,bottle,14.50,20.00,17.00
+ITEM-168,Pepsi Regular 1.5L,bottle,58.00,72.00,65.00
+ITEM-169,C2 Apple Green Tea 355ml,bottle,20.00,26.00,23.00
+ITEM-170,C2 Lemon Green Tea 355ml,bottle,20.00,26.00,23.00
+ITEM-171,Zest-O Orange Juice Drink 200ml,pack,9.50,12.50,11.00
+ITEM-172,Zest-O Mango Juice Drink 200ml,pack,9.50,12.50,11.00
+ITEM-173,Tang Orange Powdered Juice 20g,sachet,16.50,21.00,18.75
+ITEM-174,Tang Pineapple Powdered Juice 20g,sachet,16.50,21.00,18.75
+ITEM-175,Nestea Iced Tea Lemon 20g Sachet,sachet,17.50,22.00,19.75
+ITEM-176,Del Monte Pineapple Juice 220ml,can,26.00,32.00,29.00
+ITEM-177,Gatorade Blue Bolt 500ml,bottle,36.00,45.00,40.50
+ITEM-178,Pocari Sweat 500ml,bottle,40.00,50.00,45.00
+ITEM-179,Cobra Energy Drink Original 350ml,bottle,21.00,27.00,24.00
+ITEM-180,Sting Energy Drink Berry 330ml,bottle,18.00,24.00,21.00
+ITEM-181,Gardenia Classic White Bread 600g,pack,76.00,88.00,82.00
+ITEM-182,Gardenia Wheat Bread 600g,pack,86.00,99.00,92.50
+ITEM-183,Pinoy Tasty Loaf Bread 450g,pack,40.00,48.00,44.00
+ITEM-184,SkyFlakes Crackers Single Pack,pack,6.25,8.00,7.00
+ITEM-185,SkyFlakes Crackers 10s Pack,pack,60.00,72.00,66.00
+ITEM-186,Fita Crackers Single Pack,pack,6.25,8.00,7.00
+ITEM-187,Rebisco Cream Crackers Single Pack,pack,6.00,7.50,6.75
+ITEM-188,Rebisco Choco Sandwich 33g,pack,6.50,8.50,7.50
+ITEM-189,Hansel Mocha Sandwich 32g,pack,6.50,8.50,7.50
+ITEM-190,Cream-O Vanilla Sandwich 33g,pack,7.00,9.00,8.00
+ITEM-191,Oreo Vanilla Sandwich 28g,pack,8.50,11.00,9.75
+ITEM-192,Fudgee Barr Macapuno 42g,pack,8.00,10.00,9.00
+ITEM-193,Fudgee Barr Chocolate 42g,pack,8.00,10.00,9.00
+ITEM-194,Lemon Square Cheese Cake 30g,pack,7.50,9.50,8.50
+ITEM-195,Piattos Cheese 40g,pack,14.50,18.00,16.25
+ITEM-196,Piattos Sour Cream & Onion 40g,pack,14.50,18.00,16.25
+ITEM-197,Nova Country Cheddar 40g,pack,14.50,18.00,16.25
+ITEM-198,V-Cut Spicy Barbeque 25g,pack,14.00,17.50,15.75
+ITEM-199,Chippy Barbecue 27g,pack,8.50,11.00,9.75
+ITEM-200,Clover Chips Cheese 26g,pack,8.50,11.00,9.75
+ITEM-201,Boy Bawang Cornick Garlic 90g,pack,20.00,25.00,22.50
+ITEM-202,Nagaraya Cracker Nuts Original 80g,pack,22.00,27.00,24.50
+ITEM-203,Ding Dong Mixed Nuts 100g,pack,22.00,27.00,24.50
+ITEM-204,Oishi Prawn Crackers Spicy 24g,pack,8.00,10.00,9.00
+ITEM-205,Marty's Cracklin Plain Salted 26g,pack,8.50,11.00,9.75
+ITEM-206,Cloud 9 Classic Chocolate Bar 28g,pc,10.00,13.00,11.50
+ITEM-207,Choc Nut Peanut Milk Chocolate (24s),pack,36.00,45.00,40.50
+ITEM-208,Maxx Menthol Candy (50 pcs),pack,38.00,48.00,43.00
+ITEM-209,Snow Bear Menthol Candy (50 pcs),pack,36.00,45.00,40.50
+ITEM-210,Mentos Mint Roll,pc,14.00,18.00,16.00
+ITEM-211,Chicken Eggs Medium (per tray of 30),tray,215.00,255.00,235.00
+ITEM-212,Chicken Eggs Medium (per pc),pc,7.25,9.00,8.00
+ITEM-213,Chicken Eggs Large (per pc),pc,8.25,10.00,9.00
+ITEM-214,Salted Duck Eggs (Itlog na Maalat) (per pc),pc,13.00,16.50,14.75
+ITEM-215,Red Onion / Sibuyas Pula (per kg),kg,115.00,145.00,130.00
+ITEM-216,Garlic / Bawang (per kg),kg,130.00,160.00,145.00
+ITEM-217,Ginger / Luya (per kg),kg,110.00,140.00,125.00
+ITEM-218,Tomatoes / Kamatis (per kg),kg,75.00,98.00,86.00
+ITEM-219,Potatoes / Patatas (per kg),kg,85.00,110.00,97.00
+ITEM-220,Carrots (per kg),kg,80.00,105.00,92.00
+ITEM-221,Calamansi (per kg),kg,70.00,95.00,82.00
+ITEM-222,Lakatan Banana (per kg),kg,65.00,85.00,75.00
+ITEM-223,Saba Banana (per kg),kg,48.00,65.00,56.00
+ITEM-224,Tender Juicy Hotdog Regular 500g,pack,98.00,118.00,108.00
+ITEM-225,Tender Juicy Hotdog Cheesedog 500g,pack,104.00,125.00,114.50
+ITEM-226,CDO Idol Cheesedog 500g,pack,82.00,98.00,90.00
+ITEM-227,Pampanga's Best Tocino Original 225g,pack,68.00,82.00,75.00
+ITEM-228,CDO Funtastyk Young Pork Tocino 225g,pack,64.00,78.00,71.00
+ITEM-229,Purefoods Crispy Chicken Nuggets 200g,pack,76.00,92.00,84.00
+ITEM-230,Pork Giniling / Ground Pork (per kg),kg,295.00,345.00,320.00
+ITEM-231,Ariel Powder Detergent Sunrise Fresh 66g Sachet,sachet,11.50,14.50,13.00
+ITEM-232,Ariel Powder Detergent 1kg,pack,132.00,158.00,145.00
+ITEM-233,Tide Original Scent Powder 65g Sachet,sachet,10.50,13.50,12.00
+ITEM-234,Tide Original Scent Powder 1kg,pack,118.00,142.00,130.00
+ITEM-235,Surf Powder Blossom Fresh 57g Sachet,sachet,6.25,8.00,7.00
+ITEM-236,Surf Powder Blossom Fresh 1kg,pack,86.00,104.00,95.00
+ITEM-237,Breeze Power Machine Powder 66g Sachet,sachet,11.00,14.00,12.50
+ITEM-238,Champion Detergent Bar 370g,bar,26.00,32.00,29.00
+ITEM-239,Surf Calamansi Detergent Bar 360g,bar,25.00,31.00,28.00
+ITEM-240,Downy Sunrise Fresh Fabric Conditioner 22ml Sachet,sachet,5.75,7.50,6.50
+ITEM-241,Downy Sunrise Fresh Fabric Conditioner 900ml,pack,138.00,165.00,151.50
+ITEM-242,Surf Fabric Conditioner Blossom 22ml Sachet,sachet,5.00,6.50,5.75
+ITEM-243,Zonrox Bleach Original 250ml,bottle,19.00,24.00,21.50
+ITEM-244,Zonrox Bleach Original 1L,bottle,49.00,60.00,54.50
+ITEM-245,Joy Dishwashing Liquid Lemon 18ml Sachet,sachet,5.50,7.00,6.25
+ITEM-246,Joy Dishwashing Liquid Lemon 250ml,bottle,64.00,78.00,71.00
+ITEM-247,Joy Dishwashing Liquid Kalamansi 495ml,bottle,115.00,138.00,126.50
+ITEM-248,Smart Dishwashing Paste 200g,tub,24.00,30.00,27.00
+ITEM-249,Scotch-Brite Heavy Duty Scrub Sponge,pc,26.00,33.00,29.50
+ITEM-250,Steel Wool Scouring Pad,pc,10.00,14.00,12.00
+ITEM-251,Domex Ultra Thick Bleach 500ml,bottle,92.00,112.00,102.00
+ITEM-252,Baygon Multi-Insect Killer Spray 300ml,can,148.00,178.00,163.00
+ITEM-253,Katol Mosquito Coil (10 coils),box,24.00,30.00,27.00
+ITEM-254,Garbage Bag Large Black (10 pcs),pack,28.00,36.00,32.00
+ITEM-255,Sando Plastic Bag Medium (100 pcs),pack,32.00,42.00,37.00
+ITEM-256,Safeguard Pure White Bar Soap 60g,bar,21.00,26.00,23.50
+ITEM-257,Safeguard Pure White Bar Soap 135g,bar,44.00,53.00,48.50
+ITEM-258,Safeguard Floral Pink Bar Soap 135g,bar,44.00,53.00,48.50
+ITEM-259,Bioderm Coolness Bar Soap 60g,bar,18.00,23.00,20.50
+ITEM-260,Silka Papaya Whitening Soap 65g,bar,20.00,25.00,22.50
+ITEM-261,Palmolive Naturals White Soap 55g,bar,17.50,22.00,19.75
+ITEM-262,Dove Beauty Bar Original 90g,bar,52.00,63.00,57.50
+ITEM-263,Head & Shoulders Cool Menthol 12ml Sachet,sachet,6.25,8.00,7.00
+ITEM-264,Head & Shoulders Cool Menthol 170ml,bottle,118.00,142.00,130.00
+ITEM-265,Palmolive Shampoo Intensive Moisture 15ml Sachet,sachet,5.75,7.50,6.50
+ITEM-266,Palmolive Shampoo Pink 180ml,bottle,104.00,125.00,114.50
+ITEM-267,Sunsilk Smooth & Manageable 15ml Sachet,sachet,5.75,7.50,6.50
+ITEM-268,Cream Silk Conditioner Pink 15ml Sachet,sachet,6.25,8.00,7.00
+ITEM-269,Clear Men Cool Sport Menthol 12ml Sachet,sachet,6.25,8.00,7.00
+ITEM-270,Colgate Great Regular Toothpaste 24g Sachet,sachet,8.50,11.00,9.75
+ITEM-271,Colgate Great Regular Toothpaste 150g Tube,pc,84.00,102.00,93.00
+ITEM-272,Close-Up Red Hot Toothpaste 20g Sachet,sachet,8.00,10.50,9.25
+ITEM-273,Hapee Fresh & Cool Toothpaste 150g,pc,72.00,88.00,80.00
+ITEM-274,Colgate Classic Soft Toothbrush,pc,26.00,33.00,29.50
+ITEM-275,Rexona Men Ice Cool Deodorant 3ml Sachet,sachet,9.00,12.00,10.50
+ITEM-276,Rexona Women Shower Clean Roll-On 25ml,bottle,64.00,78.00,71.00
+ITEM-277,Nivea Extra Brightening Roll-On 25ml,bottle,74.00,89.00,81.50
+ITEM-278,Modess Cottony Soft Regular (8 pads),pack,34.00,42.00,38.00
+ITEM-279,Whisper Cottony Clean Regular (8 pads),pack,36.00,44.00,40.00
+ITEM-280,Sisters Sanitary Napkin Regular (8 pads),pack,26.00,33.00,29.50
+ITEM-281,Green Cross Isopropyl Alcohol 70% 250ml,bottle,46.00,56.00,51.00
+ITEM-282,Green Cross Isopropyl Alcohol 70% 500ml,bottle,82.00,98.00,90.00
+ITEM-283,Casino Ethyl Alcohol 70% 250ml,bottle,42.00,52.00,47.00
+ITEM-284,Efficascent Oil Relaxing 50ml,bottle,54.00,66.00,60.00
+ITEM-285,Gillette Blue II Disposable Razor,pc,24.00,30.00,27.00
+ITEM-286,EQ Dry Baby Diaper Medium (1 pc),pc,7.25,9.50,8.25
+ITEM-287,EQ Dry Baby Diaper Medium (32 pcs),pack,225.00,265.00,245.00
+ITEM-288,EQ Dry Baby Diaper Large (1 pc),pc,8.25,10.50,9.25
+ITEM-289,Pampers Baby Dry Medium (1 pc),pc,9.00,11.50,10.25
+ITEM-290,Sanicare Baby Wipes 80 sheets,pack,58.00,72.00,65.00
+ITEM-291,Johnson's Baby Powder Classic 100g,bottle,56.00,68.00,62.00
+ITEM-292,Johnson's Baby Bath Milk + Rice 100ml,bottle,72.00,88.00,80.00
+ITEM-293,Sanicare Bathroom Tissue 2-Ply (1 roll),roll,14.00,18.00,16.00
+ITEM-294,Sanicare Bathroom Tissue 2-Ply (12 rolls),pack,158.00,189.00,173.50
+ITEM-295,Kleenex Facial Tissue Box 100 pulls,box,46.00,56.00,51.00
+ITEM-296,Sanicare Kitchen Paper Towel (2 rolls),pack,68.00,82.00,75.00
+ITEM-297,Eveready Heavy Duty AA Battery (2 pcs),pack,42.00,52.00,47.00
+ITEM-298,Eveready Heavy Duty AAA Battery (2 pcs),pack,42.00,52.00,47.00
+ITEM-299,Disposable Butane Lighter,pc,11.00,15.00,13.00
+ITEM-300,Esperma White Candle #5 (4 pcs),pack,22.00,28.00,25.00

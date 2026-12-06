@@ -10,6 +10,23 @@ Confirm tax and legal points with an accountant before launch.
 - A POS needs BIR registration (Permit to Use and machine ID) before issuing real invoices.
 - E-invoicing coverage depends on taxpayer type. Recheck the current rules before launch.
 
+The store is not yet operating, so BIR registration and VAT implementation are
+deferred.
+
+## Utang
+
+- The initial customer utang limit is PHP 20,000.
+- Customers must pay at least 75% of their previous utang balance before taking
+  a new utang.
+- Payment options are full payment within one month or four weekly installments.
+- Customers who pay on time may receive a 15% increase to their current utang
+  limit.
+- Overdue customers cannot take new utang until the overdue balance is settled.
+
+## Wholesale
+
+- Wholesale pricing applies when the purchased quantity is at least 25 units.
+
 ## Senior citizen and PWD
 
 - 5% off basic necessities and prime commodities, up to PHP 125 a week on PHP 2,500 of purchases.
