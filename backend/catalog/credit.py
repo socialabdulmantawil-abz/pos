@@ -33,3 +33,12 @@ def increased_utang_limit(
         Decimal('0.01'),
         rounding=ROUND_HALF_UP,
     )
+
+
+def reduced_utang_limit(current_limit: Decimal) -> Decimal:
+    if current_limit < 0:
+        raise ValueError('Utang limit cannot be negative')
+    return (current_limit * (Decimal('1') - ON_TIME_LIMIT_INCREASE)).quantize(
+        Decimal('0.01'),
+        rounding=ROUND_HALF_UP,
+    )

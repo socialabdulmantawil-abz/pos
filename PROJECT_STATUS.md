@@ -1,6 +1,6 @@
 # Project Status
 
-**Current phase:** Month 2: Checkout foundation (in progress)
+**Current phase:** Month 2: Customer credit ledger (in progress)
 **Last updated:** 2026-12-06
 
 ## Progress
@@ -24,6 +24,10 @@
 - Utang will use one-month or four-weekly-installment terms, a 75% prior-balance
   repayment requirement, a PHP 20,000 initial limit, and a compounding 15%
   increase after each fully repaid on-time loan, without a cap.
+- Customer credit records, loan schedules, payment allocation, cross-branch
+  repayments, idempotent API requests, and one-time 15% overdue reductions are
+  implemented on `phase2/customer-credit-ledger`. The credit migration is not
+  applied to Neon.
 - BIR/VAT work is deferred until the store begins operating.
 - Neon Postgres is linked to the `production` branch; Django now loads the
   pooled connection URL from `.env.local`.
@@ -58,7 +62,7 @@
 
 - [x] Price quote API using branch pricing and the confirmed quantity-25
       wholesale threshold
-- [ ] Utang limit and repayment policy integrated with customer credit records
-      (policy helpers implemented; persistence pending)
+- [ ] Customer credit ledger and repayment workflows validated, reviewed, and
+      merged (implementation and validation complete; review and merge pending)
 - [ ] Payment methods, discounts, receipts, and offline sync (deferred pending
       owner decisions)

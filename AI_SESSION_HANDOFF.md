@@ -2,6 +2,24 @@
 
 Add the newest entry at the top.
 
+## 2026-12-06: customer credit ledger
+
+- **Done:** Implemented business-scoped customer and credit-account records,
+  one-month and four-week repayment schedules, loan issuance and payment APIs,
+  earliest-installment allocation, owner/manager permissions, assigned-branch
+  checks, same-business cross-branch repayments, request idempotency, the 75%
+  aggregate-open-principal repayment gate, compounding 15% increases after
+  fully on-time repayment, and one-time 15% overdue reductions with a new-loan
+  block until overdue balances are settled. The credit migration is local only
+  and has not been applied to Neon. Added focused ledger tests, corrected the
+  credit-summary API's missing timezone import, and verified 64 Django tests,
+  `npm run build`, and `makemigrations --check --dry-run`.
+- **In progress:** Review and merge of the pushed
+  `phase2/customer-credit-ledger` branch.
+- **Problems:** None.
+- **Next:** Review and merge the feature branch. Do not apply the credit
+  migration to Neon without explicit approval.
+
 ## 2026-12-06: checkout pricing foundation
 
 - **Done:** Started Month 2 on `phase2/checkout-core`. Added authenticated
