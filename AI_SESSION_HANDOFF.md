@@ -11,10 +11,10 @@ Add the newest entry at the top.
   discounts, receipts, non-cash tenders, and offline sync remain out of scope.
   All 69 Django tests pass; `npm run build` and
   `makemigrations --check --dry-run` pass.
-- **In progress:** Final diff review, commit, and push of the sales branch.
+- **In progress:** Review and merge of the pushed sales branch.
 - **Problems:** None.
-- **Next:** Push for review and merge. Do not apply sales or credit migrations
-  to Neon without explicit approval.
+- **Next:** Review and merge the pull request. Do not apply sales or credit
+  migrations to Neon without explicit approval.
 
 ## 2026-12-06: customer credit ledger
 
