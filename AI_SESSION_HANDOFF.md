@@ -2,6 +2,21 @@
 
 Add the newest entry at the top.
 
+## 2026-12-06: Neon Postgres setup
+
+- **Done:** Linked Neon project `blue-fire-30620832` to the `production` branch;
+  deployed the Postgres policy (no changes were needed); pulled Neon environment
+  variables into ignored `.env.local`; configured Django to load that file and
+  use transaction-pooling-compatible connection settings. `npm run build`
+  passed; Django queried PostgreSQL version 18.7 and the app returned HTTP 200
+  from `/admin/login/`.
+- **Problems:** `neon init` completed linking/configuration but exited nonzero
+  because optional agent-skill installation could not clone its repository due
+  to a Git fsmonitor policy error. PostgreSQL migrations have not been run on
+  `production`.
+- **Next:** Review and explicitly approve applying schema migrations to
+  `production`; then continue role and branch APIs.
+
 ## 2026-12-06: Month 1 foundation
 
 - **Done:** Owner approved starting Month 1; initialized Git; created Python/Django 6.1 environment; scaffolded modular Django apps; added PostgreSQL and environment configuration; created initial migrations for business, branches, custom PIN user, products, units, barcodes, prices and audit log.
