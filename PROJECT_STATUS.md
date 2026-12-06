@@ -14,6 +14,8 @@
   with business isolation and Month 1 role/price permissions.
 - Owner-authorized price changes and owner-only price-permission grants are
   implemented and tested.
+- Owner-only CSV import preview and all-or-nothing commit APIs are implemented
+  and tested, with [products_template.csv](products_template.csv) as the upload format.
 - Neon Postgres is linked to the `production` branch; Django now loads the
   pooled connection URL from `.env.local`.
 - All initial migrations are applied to Neon production and verified through
@@ -38,5 +40,6 @@
 - [x] Employee APIs
 - [ ] Products, barcodes, units and prices (catalog APIs implemented; owner
       approval/pull request synchronization pending)
-- [ ] Product import from spreadsheet
+- [ ] Product import from spreadsheet (import APIs implemented; real products
+      remain to be supplied and loaded)
 - [ ] Exit test: all products are loaded
