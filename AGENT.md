@@ -16,6 +16,14 @@
 - Do not add features listed as later in docs/ROADMAP.md.
 - Do not start the next phase until its exit test passes and the owner approves.
 
+## Git workflow (mandatory)
+
+- Before editing code or project documentation, fetch the latest GitHub state and create or switch to a new working branch based on the latest `main`. Never make changes or commits directly on `main`.
+- After each successful, coherent code or documentation change, commit it and push the working branch to GitHub. Include the required Co-authored-by trailer in commit messages.
+- After pushing, fetch the branch and verify the local branch is synchronized with its GitHub remote before continuing.
+- If a push is rejected or synchronization would require overwriting remote work, stop and resolve the divergence safely; never force-push or discard others' changes.
+- Keep secrets, local environments, and generated databases out of commits.
+
 ## End of every session
 
 - Update PROJECT_STATUS.md.
