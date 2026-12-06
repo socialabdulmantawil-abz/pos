@@ -2,6 +2,21 @@
 
 Add the newest entry at the top.
 
+## 2026-12-06: Neon production migrations applied
+
+- **Done:** After explicit owner approval, applied all pending Django
+  migrations to `production` using the direct Neon connection. First tested
+  the same migration plan on the existing production-derived
+  `migration-test-20261206` branch. `showmigrations --plan` confirms every
+  migration is applied on production. Verified that the business, branch,
+  owner, 50 products, and 50 barcodes remain; sales, inventory balances, and
+  customers are still empty.
+- **Problems:** None. No application data existed in the new sales, credit, or
+  inventory tables to backfill.
+- **Next:** Continue checkout follow-up work. The pushed backend branch has no
+  PR yet because the active GitHub token cannot create pull requests. Do not
+  rerun migrations unless Django reports pending work.
+
 ## 2026-12-06: checkout payment and offline policies approved
 
 - **Done:** Implemented local backend changes on
@@ -12,8 +27,9 @@ Add the newest entry at the top.
   blocked offline; statutory product-tagged discounts remain available from
   the signed catalog. Added protections so stock clerks cannot configure
   product discount tags. All 87 Django tests, `npm run build`,
-  `makemigrations --check --dry-run`, and `git diff --check` pass.
-  Migrations have not been applied to Neon.
+  `makemigrations --check --dry-run`, and `git diff --check` pass. At the time
+  of this entry, the migrations were still unapplied; see the newer entry
+  above for the production migration result.
 - **In progress:** Commit `1d53d13` is pushed to
   `phase2/payment-discounts-offline`. PR creation was attempted but GitHub
   rejected it because the active token lacks permission to create pull
@@ -23,8 +39,9 @@ Add the newest entry at the top.
   Rotating Django's signing key while offline outboxes contain sales can make
   their signed catalogs unusable.
 - **Next:** Create a PR after pull-request permission is available, then review
-  and merge it. Keep Neon migrations unapplied; the offline client and
-  receipt-printing work remain follow-up tasks.
+  and merge it. Do not rerun already-applied migrations unless Django reports
+  pending work; the offline client and receipt-printing work remain follow-up
+  tasks.
 
 ## 2026-12-06: scope confirmed for scale and deferred areas
 
