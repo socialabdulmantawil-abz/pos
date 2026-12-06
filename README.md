@@ -14,6 +14,13 @@ python backend/manage.py migrate
 python backend/manage.py runserver
 ```
 
+The Neon CLI can link this project to a Neon Postgres branch and write its
+connection variables to `.env.local`. Django loads `.env.local` before `.env`,
+so the Neon `DATABASE_URL` is used when both files exist. The app uses Neon's
+pooled connection URL for normal requests; use a direct connection when
+applying migrations. Run `npm run build` from an activated project virtual
+environment to run Django's system checks.
+
 ## Where files go
 
 | File | Location | Purpose |

@@ -18,6 +18,7 @@ from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR.parent / '.env.local')
 load_dotenv(BASE_DIR.parent / '.env')
 
 
@@ -90,7 +91,9 @@ DATABASES = {
             'DATABASE_URL',
             'postgresql://postgres:postgres@127.0.0.1:5433/pos',
         ),
-        conn_max_age=600,
+        conn_max_age=300,
+        conn_health_checks=True,
+        disable_server_side_cursors=True,
     )
 }
 

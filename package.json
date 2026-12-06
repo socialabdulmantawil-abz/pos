@@ -1,0 +1,9 @@
+{
+  "scripts": {
+    "build": "python backend/manage.py check"
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.17",
+    "@neon/env": "^2.1.20"
+  }
+}
