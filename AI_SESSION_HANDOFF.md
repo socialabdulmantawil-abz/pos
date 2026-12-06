@@ -12,9 +12,9 @@ Add the newest entry at the top.
   are implemented. The inventory migration is local only and not applied to
   Neon. All 79 Django tests pass; `npm run build` and
   `makemigrations --check --dry-run` pass.
-- **In progress:** Final diff review, commit, and push of the inventory branch.
+- **In progress:** Review and merge of the pushed inventory branch.
 - **Problems:** None.
-- **Next:** Push for review and merge. Do not apply migrations to Neon.
+- **Next:** Review and merge the pull request. Do not apply migrations to Neon.
 
 ## 2026-12-06: cash-only sales recording
 
