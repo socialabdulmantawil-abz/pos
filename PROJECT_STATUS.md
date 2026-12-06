@@ -1,6 +1,6 @@
 # Project Status
 
-**Current phase:** Month 1: Foundation (in progress)
+**Current phase:** Month 2: Checkout and sales (core flow merged; extras deferred)
 **Last updated:** 2026-12-06
 
 ## Progress
@@ -22,8 +22,16 @@
   and wholesale prices.
 - Wholesale minimum quantity is confirmed as 25.
 - Utang will use one-month or four-weekly-installment terms, a 75% prior-balance
-  repayment requirement, a PHP 20,000 initial limit, and 15% limit increases
-  for on-time payment.
+  repayment requirement, a PHP 20,000 initial limit, and a compounding 15%
+  increase after each fully repaid on-time loan, without a cap.
+- Customer credit records, loan schedules, payment allocation, cross-branch
+  repayments, idempotent API requests, and one-time 15% overdue reductions are
+  merged in PR #10. The credit migration is not applied to Neon.
+- Cash-only sale recording with line-item price snapshots and cash-change
+  calculation is merged in PR #11.
+- Branch-level inventory and atomic stock deduction during sales were merged
+  in PR #12. Stock starts at zero and sales that exceed available stock are
+  rejected. The inventory migration is not applied to Neon.
 - BIR/VAT work is deferred until the store begins operating.
 - The remaining 250 source products will not be loaded for now.
 - Weighing-scale labels, delivery rules, and additional checkout rules are
@@ -31,16 +39,18 @@
 - Neon Postgres is linked to the `production` branch; Django now loads the
   pooled connection URL from `.env.local`.
 - All initial migrations are applied to Neon production and verified through
-  Django's pooled connection. The production database currently has no app
-  users or product records.
+  Django's pooled connection.
+- Checkout price quotes use branch price overrides, effective dates, decimal
+  quantities, and the confirmed wholesale minimum. Utang policy helpers capture
+  the confirmed repayment and limit-growth calculations.
 
 ## Before coding
 
-- [ ] List about 300 products: barcode, name, unit, cost, retail price, wholesale price
-- [ ] Ask an accountant about BIR registration and VAT
-- [ ] Decide how invoices are issued before the system is ready
-- [ ] Check whether the weighing scale prints barcode labels
-- [ ] Define wholesale and utang rules in docs/BUSINESS_RULES.md
+- [x] Select initial catalog size (first 50 products; remainder deferred)
+- [ ] Ask an accountant about BIR registration and VAT (deferred until operations)
+- [ ] Decide how invoices are issued before the system is ready (deferred)
+- [ ] Check whether the weighing scale prints barcode labels (deferred)
+- [x] Define initial wholesale and utang rules in docs/BUSINESS_RULES.md
 
 ## Month 1: foundation
 
@@ -50,9 +60,18 @@
 - [x] Logins and roles (authentication, lockout, PIN flows, and role enforcement)
 - [x] Branches
 - [x] Employee APIs
-- [ ] Products, barcodes, units and prices (catalog APIs implemented; owner
-      approval/pull request synchronization pending)
-- [ ] Product import from spreadsheet (import APIs implemented; real products
-      remain to be supplied and loaded)
-- [ ] Exit test: all products are loaded (first 50 of the 300 loaded and
-      spot-checked; remaining 250 pending)
+- [x] Products, barcodes, units and prices
+- [x] Product import from spreadsheet
+- [x] Exit test for the approved initial catalog (50 loaded, 30 spot-checked;
+      the remaining 250 are intentionally deferred)
+
+## Month 2: checkout and sales
+
+- [x] Price quote API using branch pricing and the confirmed quantity-25
+      wholesale threshold
+- [x] Customer credit ledger and repayment workflows implemented and merged
+- [x] Cash-only sales persistence implemented and merged
+- [x] Branch-level inventory ledger and sale deductions implemented,
+      validated, and merged in PR #12
+- [ ] Payment methods, discounts, receipts, and offline sync (deferred pending
+      owner decisions)

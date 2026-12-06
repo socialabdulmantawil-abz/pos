@@ -11,8 +11,69 @@ Add the newest entry at the top.
 - **Problems:** None.
 - **Next:** When the store is ready to test, confirm whether the scale prints
   barcode labels and whether delivery is handled by store riders with a fee.
-  Until then, continue only with approved Month 1 work.
+  Keep scale, delivery, and additional checkout rules deferred until their
+  setup or implementation is ready.
 
+## 2026-12-06: branch inventory ledger
+
+- **Done:** Confirmed cash-only sales were merged in PR #11 and the branch-level
+  inventory ledger and atomic sale deductions were merged in PR #12. The owner
+  approved base-unit stock, owner/manager opening and adjustment movements,
+  product-unit conversion on sales, and blocking sales below zero. The
+  inventory migration remains unapplied to Neon. Validation passed with 79
+  Django tests, `npm run build`, and `makemigrations --check --dry-run`.
+- **In progress:** Review and merge of the deferred setup decisions in PR #13.
+- **Problems:** None.
+- **Next:** Continue with the next approved task after PR #13 is merged. Do not
+  apply migrations to Neon without explicit approval.
+
+## 2026-12-06: cash-only sales recording
+
+- **Done:** Confirmed the customer credit ledger was merged in PR #10 and
+  started `phase2/sales-persistence` from the updated `origin/main`. Reused
+  checkout price calculation for a cash-only sale API that persists immutable
+  line snapshots, cash received, and computed change. This was merged in PR
+  #11. Discounts, receipts, non-cash tenders, and offline sync remain deferred.
+  All 69 Django tests pass; `npm run build` and
+  `makemigrations --check --dry-run` pass.
+- **In progress:** Inventory ledger implementation.
+- **Problems:** None.
+- **Next:** Add branch stock tracking and atomic sale deductions. Do not apply
+  sales or credit migrations to Neon without explicit approval.
+
+## 2026-12-06: customer credit ledger
+
+- **Done:** Implemented business-scoped customer and credit-account records,
+  one-month and four-week repayment schedules, loan issuance and payment APIs,
+  earliest-installment allocation, owner/manager permissions, assigned-branch
+  checks, same-business cross-branch repayments, request idempotency, the 75%
+  aggregate-open-principal repayment gate, compounding 15% increases after
+  fully on-time repayment, and one-time 15% overdue reductions with a new-loan
+  block until overdue balances are settled. The credit migration is local only
+  and has not been applied to Neon. Added focused ledger tests, corrected the
+  credit-summary API's missing timezone import, and verified 64 Django tests,
+  `npm run build`, and `makemigrations --check --dry-run`.
+- **In progress:** Complete; merged in PR #10.
+- **Problems:** None.
+- **Next:** Keep the credit migration unapplied to Neon without explicit
+  approval.
+
+## 2026-12-06: checkout pricing foundation
+
+- **Done:** Started Month 2 on `phase2/checkout-core`. Added authenticated
+  checkout price quotes with branch-specific price precedence, effective-date
+  filtering, aggregated duplicate product lines, decimal quantity support,
+  and wholesale pricing only from quantity 25. Added tested utang policy
+  helpers for the 75% repayment gate and compounding 15% increases after each
+  fully repaid on-time loan, starting at PHP 20,000 without a cap. Updated
+  Month 1 scope to reflect the owner-approved 50-product initial catalog and
+  recorded deferred decisions.
+- **Problems:** This is a quote/policy foundation only: sales persistence,
+  customer credit ledgers/installments, payments, discounts, receipts/tax, and
+  offline sync remain unimplemented or deferred.
+- **Next:** Run full validation, review and merge the checkout-core branch,
+  then decide when customer credit records and payment behavior should be
+  implemented.
 ## 2026-12-06: wholesale and utang decisions
 
 - **Done:** Approved wholesale minimum quantity of 25. Approved utang terms:

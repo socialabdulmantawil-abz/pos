@@ -1,17 +1,16 @@
-from decimal import Decimal
-from datetime import datetime
 import csv
+from datetime import datetime
+from decimal import Decimal
 from io import TextIOWrapper
 from uuid import UUID
 
-from django.db import transaction
-from django.db import models
+from django.db import models, transaction
 from django.http import HttpRequest
 from django.utils import timezone
 from ninja import Query, Router, Schema
 from ninja.errors import HttpError
-from ninja.security import django_auth
 from ninja.files import UploadedFile
+from ninja.security import django_auth
 from pydantic import Field
 
 from accounts.models import User
@@ -247,12 +246,23 @@ def get_product(request: HttpRequest, product_id: UUID):
 
 
 @router.patch('/products/{product_id}', response=ProductOutput, auth=django_auth)
+@transaction.atomic
 def update_product(request: HttpRequest, product_id: UUID, payload: ProductInput):
     require_csrf_token(request)
     require_roles(request.user, *PRODUCT_EDITORS)
     _validate_product_choices(payload)
     product = _product_for_business(product_id, request.user.business_id)
+    product = Product.objects.select_for_update().get(id=product.id)
     category = _category_for_business(payload.category_id, request.user.business_id)
+
+    if product.base_unit != payload.base_unit:
+        from inventory.models import InventoryBalance
+
+        if InventoryBalance.objects.filter(product=product).exists():
+            raise HttpError(
+                409,
+                'Product base unit cannot change after inventory is initialized',
+            )
 
     if Product.objects.filter(
         business_id=request.user.business_id,
@@ -329,6 +339,11 @@ def create_price(request: HttpRequest, unit_id: UUID, payload: PriceInput):
     unit = _unit_for_business(unit_id, request.user.business_id)
     if payload.tier not in dict(Price.TIER_CHOICES):
         raise HttpError(400, 'Invalid price tier')
+    if (
+        payload.tier == Price.WHOLESALE
+        and payload.min_qty != Decimal('25')
+    ):
+        raise HttpError(400, 'Wholesale minimum quantity must be 25')
 
     branch = None
     if payload.branch_id is not None:
@@ -465,6 +480,13 @@ def _validate_import_rows(
                 errors,
                 Decimal('0.001'),
             )
+            if (
+                wholesale_min_qty is not None
+                and wholesale_min_qty != Decimal('25')
+            ):
+                errors.append(
+                    f'Row {row_number}: wholesale_min_qty must be 25'
+                )
             wholesale_price = _decimal_value(
                 wholesale_price_text,
                 'wholesale_price',
