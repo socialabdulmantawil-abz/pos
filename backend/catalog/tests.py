@@ -1,5 +1,6 @@
 from django.db import IntegrityError, transaction
 from django.test import Client, TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
 
 from accounts.models import User, UserBranch
 from catalog.models import Barcode, Category, Price, Product, ProductUnit
@@ -276,5 +277,126 @@ class CatalogAPITests(TestCase):
         self.assertEqual(found.status_code, 200)
         self.assertEqual(found.json()['product_sku'], 'SKU-001')
         self.assertEqual(missing.status_code, 404)
+
+    def test_product_import_preview_validates_rows_without_saving(self):
+        csv_file = SimpleUploadedFile(
+            'products.csv',
+            (
+                b'sku,name,category,base_unit,retail_price,name_fil,barcode,cost,'
+                b'wholesale_min_qty,wholesale_price,case_name,case_factor,case_retail_price\n'
+                b'SKU-100,Rice,Groceries,kg,85.50,Bigas,000123,70.00,10,82.50,Case,10,800.00\n'
+            ),
+            content_type='text/csv',
+        )
+        self.client.force_login(self.owner)
+
+        response = self.client.post(
+            '/api/v1/imports/products/preview',
+            data={'file': csv_file},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['valid'])
+        self.assertEqual(response.json()['rows'][0]['sku'], 'SKU-100')
+        self.assertFalse(Product.objects.filter(sku='SKU-100').exists())
+
+    def test_product_import_preview_reports_existing_sku_and_bad_wholesale_pair(self):
+        self.create_product(sku='SKU-100')
+        csv_file = SimpleUploadedFile(
+            'products.csv',
+            (
+                b'sku,name,category,base_unit,retail_price,wholesale_min_qty,wholesale_price\n'
+                b'SKU-100,Rice,Groceries,kg,85.50,10,\n'
+            ),
+            content_type='text/csv',
+        )
+        self.client.force_login(self.owner)
+
+        response = self.client.post(
+            '/api/v1/imports/products/preview',
+            data={'file': csv_file},
+        )
+
+        body = response.json()
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(body['valid'])
+        self.assertTrue(any('already exists' in error for error in body['errors']))
+        self.assertTrue(any('must be used together' in error for error in body['errors']))
+
+    def test_product_import_commit_creates_all_related_records(self):
+        self.client.force_login(self.owner)
+        preview_row = {
+            'row_number': 2,
+            'sku': 'SKU-100',
+            'name': 'Rice',
+            'name_fil': 'Bigas',
+            'category': 'Groceries',
+            'base_unit': 'kg',
+            'barcode': '000123',
+            'cost': '70.0000',
+            'retail_price': '85.50',
+            'wholesale_min_qty': '10',
+            'wholesale_price': '82.50',
+            'case_name': 'Case',
+            'case_factor': '10',
+            'case_retail_price': '800.00',
+            'discount_type': 'none',
+            'vat_status': 'vatable',
+        }
+
+        response = self.client.post(
+            '/api/v1/imports/products/commit',
+            data={'rows': [preview_row]},
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['imported'], 1)
+        product = Product.objects.get(sku='SKU-100')
+        self.assertEqual(product.units.count(), 2)
+        self.assertEqual(Barcode.objects.filter(code='000123').count(), 1)
+        self.assertEqual(Price.objects.filter(product_unit__product=product).count(), 3)
+
+    def test_bad_product_import_commit_saves_nothing(self):
+        self.client.force_login(self.owner)
+        response = self.client.post(
+            '/api/v1/imports/products/commit',
+            data={
+                'rows': [
+                    {
+                        'row_number': 2,
+                        'sku': 'SKU-100',
+                        'name': 'Rice',
+                        'category': 'Groceries',
+                        'base_unit': 'kg',
+                        'retail_price': '-1',
+                    },
+                    {
+                        'row_number': 3,
+                        'sku': 'SKU-101',
+                        'name': 'Sugar',
+                        'category': 'Groceries',
+                        'base_unit': 'pc',
+                        'retail_price': '50',
+                    },
+                ]
+            },
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Product.objects.filter(sku__in=['SKU-100', 'SKU-101']).exists())
+
+    def test_only_owner_can_import_products(self):
+        self.client.force_login(self.manager)
+        csv_file = SimpleUploadedFile(
+            'products.csv',
+            b'sku,name,category,base_unit,retail_price\nSKU-100,Rice,Groceries,kg,85.50\n',
+            content_type='text/csv',
+        )
+        response = self.client.post(
+            '/api/v1/imports/products/preview',
+            data={'file': csv_file},
+        )
+        self.assertEqual(response.status_code, 403)
 
 # Create your tests here.

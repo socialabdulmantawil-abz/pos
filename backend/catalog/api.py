@@ -1,5 +1,7 @@
 from decimal import Decimal
 from datetime import datetime
+import csv
+from io import TextIOWrapper
 from uuid import UUID
 
 from django.db import transaction
@@ -9,6 +11,7 @@ from django.utils import timezone
 from ninja import Query, Router, Schema
 from ninja.errors import HttpError
 from ninja.security import django_auth
+from ninja.files import UploadedFile
 from pydantic import Field
 
 from accounts.models import User
@@ -16,7 +19,7 @@ from core.permissions import require_roles
 from core.security import require_csrf_token
 from organizations.models import Branch
 
-from .models import Barcode, Category, Price, Product, ProductUnit
+from .models import Barcode, Category, Price, Product, ProductUnit, UnitCost
 
 
 router = Router()
@@ -111,6 +114,39 @@ class ProductListFilters(Schema):
     search: str = ''
     limit: int = Field(default=100, ge=1, le=500)
     offset: int = Field(default=0, ge=0)
+
+
+class ImportProductRow(Schema):
+    row_number: int
+    sku: str
+    name: str
+    name_fil: str = ''
+    category: str
+    base_unit: str
+    barcode: str = ''
+    cost: str = ''
+    retail_price: str
+    wholesale_min_qty: str = ''
+    wholesale_price: str = ''
+    case_name: str = ''
+    case_factor: str = ''
+    case_retail_price: str = ''
+    discount_type: str = 'none'
+    vat_status: str = 'vatable'
+
+
+class ImportPreviewOutput(Schema):
+    valid: bool
+    rows: list[ImportProductRow]
+    errors: list[str]
+
+
+class ImportCommitInput(Schema):
+    rows: list[ImportProductRow]
+
+
+class ImportCommitOutput(Schema):
+    imported: int
 
 
 def _category_for_business(category_id: UUID, business_id: UUID) -> Category:
@@ -330,6 +366,319 @@ def create_price(request: HttpRequest, unit_id: UUID, payload: PriceInput):
         effective_from=effective_from,
         created_by=request.user,
     )
+
+
+REQUIRED_IMPORT_COLUMNS = ('sku', 'name', 'category', 'base_unit', 'retail_price')
+IMPORT_DISCOUNT_TYPES = dict(Product.DISCOUNT_TYPE_CHOICES)
+IMPORT_VAT_STATUSES = dict(Product.VAT_STATUS_CHOICES)
+
+
+def _decimal_value(value: str, label: str, row_number: int, errors: list[str],
+                   minimum: Decimal | None = None) -> Decimal | None:
+    try:
+        parsed = Decimal(value)
+        if not parsed.is_finite():
+            raise ValueError
+        if minimum is not None and parsed < minimum:
+            raise ValueError
+        return parsed
+    except (ArithmeticError, ValueError):
+        errors.append(f'Row {row_number}: invalid {label}')
+        return None
+
+
+def _validate_import_rows(
+    request: HttpRequest,
+    rows: list[dict],
+) -> tuple[list[dict], list[str]]:
+    errors: list[str] = []
+    normalized: list[dict] = []
+    seen_skus: set[str] = set()
+    seen_barcodes: set[str] = set()
+
+    for raw in rows:
+        row_number = int(raw['row_number'])
+        sku = str(raw.get('sku', '')).strip()
+        name = str(raw.get('name', '')).strip()
+        category = str(raw.get('category', '')).strip()
+        base_unit = str(raw.get('base_unit', '')).strip().lower()
+        barcode = str(raw.get('barcode', '')).strip()
+        discount_type = str(raw.get('discount_type', 'none')).strip().lower() or 'none'
+        vat_status = str(raw.get('vat_status', 'vatable')).strip().lower() or 'vatable'
+
+        if not sku:
+            errors.append(f'Row {row_number}: sku is required')
+        if not name:
+            errors.append(f'Row {row_number}: name is required')
+        if not category:
+            errors.append(f'Row {row_number}: category is required')
+        if not base_unit:
+            errors.append(f'Row {row_number}: base_unit is required')
+        if sku in seen_skus:
+            errors.append(f'Row {row_number}: duplicate SKU {sku}')
+        seen_skus.add(sku)
+        if sku and Product.objects.filter(
+            business_id=request.user.business_id,
+            sku=sku,
+        ).exists():
+            errors.append(f'Row {row_number}: SKU {sku} already exists')
+
+        if discount_type not in IMPORT_DISCOUNT_TYPES:
+            errors.append(f'Row {row_number}: invalid discount_type')
+        if vat_status not in IMPORT_VAT_STATUSES:
+            errors.append(f'Row {row_number}: invalid vat_status')
+        if base_unit == 'kg':
+            sold_by_weight = True
+        else:
+            sold_by_weight = False
+
+        retail = _decimal_value(
+            str(raw.get('retail_price', '')),
+            'retail_price',
+            row_number,
+            errors,
+            Decimal('0.01'),
+        )
+        cost = None
+        if str(raw.get('cost', '')).strip():
+            cost = _decimal_value(
+                str(raw['cost']).strip(),
+                'cost',
+                row_number,
+                errors,
+                Decimal('0'),
+            )
+
+        wholesale_min_qty = None
+        wholesale_price = None
+        wholesale_min_text = str(raw.get('wholesale_min_qty', '')).strip()
+        wholesale_price_text = str(raw.get('wholesale_price', '')).strip()
+        if bool(wholesale_min_text) != bool(wholesale_price_text):
+            errors.append(
+                f'Row {row_number}: wholesale_price and wholesale_min_qty must be used together'
+            )
+        if wholesale_min_text:
+            wholesale_min_qty = _decimal_value(
+                wholesale_min_text,
+                'wholesale_min_qty',
+                row_number,
+                errors,
+                Decimal('0.001'),
+            )
+            wholesale_price = _decimal_value(
+                wholesale_price_text,
+                'wholesale_price',
+                row_number,
+                errors,
+                Decimal('0.01'),
+            )
+
+        case_name = str(raw.get('case_name', '')).strip()
+        case_factor_text = str(raw.get('case_factor', '')).strip()
+        case_retail_text = str(raw.get('case_retail_price', '')).strip()
+        case_values = (case_name, case_factor_text, case_retail_text)
+        if any(case_values) and not all(case_values):
+            errors.append(
+                f'Row {row_number}: case_name, case_factor and case_retail_price must be used together'
+            )
+        case_factor = None
+        case_retail = None
+        if all(case_values):
+            case_factor = _decimal_value(
+                case_factor_text,
+                'case_factor',
+                row_number,
+                errors,
+                Decimal('0.001'),
+            )
+            case_retail = _decimal_value(
+                case_retail_text,
+                'case_retail_price',
+                row_number,
+                errors,
+                Decimal('0.01'),
+            )
+
+        if barcode:
+            if barcode in seen_barcodes:
+                errors.append(f'Row {row_number}: duplicate barcode {barcode}')
+            seen_barcodes.add(barcode)
+            if Barcode.objects.filter(
+                business_id=request.user.business_id,
+                code=barcode,
+            ).exists():
+                errors.append(f'Row {row_number}: barcode {barcode} already exists')
+
+        normalized.append({
+            'row_number': row_number,
+            'sku': sku,
+            'name': name,
+            'name_fil': str(raw.get('name_fil', '')).strip(),
+            'category': category,
+            'base_unit': base_unit,
+            'sold_by_weight': sold_by_weight,
+            'barcode': barcode,
+            'cost': cost,
+            'retail_price': retail,
+            'wholesale_min_qty': wholesale_min_qty,
+            'wholesale_price': wholesale_price,
+            'case_name': case_name,
+            'case_factor': case_factor,
+            'case_retail_price': case_retail,
+            'discount_type': discount_type,
+            'vat_status': vat_status,
+        })
+    return normalized, errors
+
+
+@router.post('/imports/products/preview', response=ImportPreviewOutput, auth=django_auth)
+def preview_product_import(request: HttpRequest, file: UploadedFile):
+    require_csrf_token(request)
+    require_roles(request.user, User.ROLE_OWNER)
+    errors: list[str] = []
+    try:
+        text_file = TextIOWrapper(file.file, encoding='utf-8-sig', newline='')
+        reader = csv.DictReader(text_file)
+        headers = set(reader.fieldnames or [])
+        missing = [column for column in REQUIRED_IMPORT_COLUMNS if column not in headers]
+        if missing:
+            raise HttpError(
+                400,
+                'Missing required columns: ' + ', '.join(missing),
+            )
+        rows = []
+        for row_number, raw in enumerate(reader, start=2):
+            raw = {key.strip(): (value or '').strip() for key, value in raw.items() if key}
+            raw['row_number'] = row_number
+            rows.append(raw)
+    except UnicodeDecodeError as exc:
+        raise HttpError(400, 'CSV file must be UTF-8 encoded') from exc
+
+    normalized, validation_errors = _validate_import_rows(request, rows)
+    errors.extend(validation_errors)
+    preview_rows = [
+        {
+            'row_number': row['row_number'],
+            'sku': row['sku'],
+            'name': row['name'],
+            'name_fil': row['name_fil'],
+            'category': row['category'],
+            'base_unit': row['base_unit'],
+            'barcode': row['barcode'],
+            'cost': '' if row['cost'] is None else str(row['cost']),
+            'retail_price': '' if row['retail_price'] is None else str(row['retail_price']),
+            'wholesale_min_qty': '' if row['wholesale_min_qty'] is None else str(row['wholesale_min_qty']),
+            'wholesale_price': '' if row['wholesale_price'] is None else str(row['wholesale_price']),
+            'case_name': row['case_name'],
+            'case_factor': '' if row['case_factor'] is None else str(row['case_factor']),
+            'case_retail_price': '' if row['case_retail_price'] is None else str(row['case_retail_price']),
+            'discount_type': row['discount_type'],
+            'vat_status': row['vat_status'],
+        }
+        for row in normalized
+    ]
+    return {'valid': not errors, 'rows': preview_rows, 'errors': errors}
+
+
+@router.post('/imports/products/commit', response=ImportCommitOutput, auth=django_auth)
+def commit_product_import(request: HttpRequest, payload: ImportCommitInput):
+    require_csrf_token(request)
+    require_roles(request.user, User.ROLE_OWNER)
+    raw_rows = [row.dict() for row in payload.rows]
+    normalized, errors = _validate_import_rows(request, raw_rows)
+    if errors:
+        raise HttpError(400, 'Import validation failed: ' + '; '.join(errors))
+
+    effective_from = timezone.now()
+    with transaction.atomic():
+        imported = 0
+        for row in normalized:
+            category = Category.objects.filter(
+                business_id=request.user.business_id,
+                name__iexact=row['category'],
+            ).first()
+            if category is None:
+                category = Category.objects.create(
+                    business=request.user.business,
+                    name=row['category'],
+                )
+
+            product = Product.objects.create(
+                business=request.user.business,
+                sku=row['sku'],
+                name=row['name'],
+                name_fil=row['name_fil'],
+                category=category,
+                base_unit=row['base_unit'],
+                sold_by_weight=row['sold_by_weight'],
+                vat_status=row['vat_status'],
+                discount_type=row['discount_type'],
+                is_active=True,
+            )
+
+            base_unit = ProductUnit.objects.create(
+                business=request.user.business,
+                product=product,
+                name=row['base_unit'],
+                factor=Decimal('1'),
+                is_base=True,
+            )
+            if row['barcode']:
+                Barcode.objects.create(
+                    business=request.user.business,
+                    product_unit=base_unit,
+                    code=row['barcode'],
+                )
+
+            Price.objects.create(
+                business=request.user.business,
+                product_unit=base_unit,
+                branch=None,
+                tier=Price.RETAIL,
+                min_qty=Decimal('1'),
+                amount=row['retail_price'],
+                effective_from=effective_from,
+                created_by=request.user,
+            )
+            if row['wholesale_price'] is not None:
+                Price.objects.create(
+                    business=request.user.business,
+                    product_unit=base_unit,
+                    branch=None,
+                    tier=Price.WHOLESALE,
+                    min_qty=row['wholesale_min_qty'],
+                    amount=row['wholesale_price'],
+                    effective_from=effective_from,
+                    created_by=request.user,
+                )
+            if row['cost'] is not None:
+                UnitCost.objects.create(
+                    business=request.user.business,
+                    product=product,
+                    amount=row['cost'],
+                    effective_from=effective_from,
+                    created_by=request.user,
+                )
+            if row['case_name']:
+                case_unit = ProductUnit.objects.create(
+                    business=request.user.business,
+                    product=product,
+                    name=row['case_name'],
+                    factor=row['case_factor'],
+                    is_base=False,
+                )
+                Price.objects.create(
+                    business=request.user.business,
+                    product_unit=case_unit,
+                    branch=None,
+                    tier=Price.RETAIL,
+                    min_qty=Decimal('1'),
+                    amount=row['case_retail_price'],
+                    effective_from=effective_from,
+                    created_by=request.user,
+                )
+            imported += 1
+    return {'imported': imported}
 
 
 @router.get('/barcodes/{code}', response=BarcodeLookupOutput, auth=django_auth)
