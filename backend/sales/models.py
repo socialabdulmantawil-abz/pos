@@ -105,4 +105,3 @@ class SaleLine(BusinessModel):
                 name='sale_line_total_positive',
             ),
         ]
-
