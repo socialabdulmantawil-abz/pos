@@ -14,11 +14,11 @@ Add the newest entry at the top.
   and has not been applied to Neon. Added focused ledger tests, corrected the
   credit-summary API's missing timezone import, and verified 64 Django tests,
   `npm run build`, and `makemigrations --check --dry-run`.
-- **In progress:** Final diff review, commit, and push of
-  `phase2/customer-credit-ledger`.
+- **In progress:** Review and merge of the pushed
+  `phase2/customer-credit-ledger` branch.
 - **Problems:** None.
-- **Next:** Push the reviewed branch and share the PR/merge next step. Do not
-  apply the credit migration to Neon without explicit approval.
+- **Next:** Review and merge the feature branch. Do not apply the credit
+  migration to Neon without explicit approval.
 
 ## 2026-12-06: checkout pricing foundation
 
