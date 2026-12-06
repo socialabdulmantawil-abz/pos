@@ -48,8 +48,9 @@
   non-fiscal receipt data, signed offline catalogs, idempotent sale sync, and
   oversell review flags. All 87 Django tests, `npm run build`,
   `makemigrations --check --dry-run`, and `git diff --check` pass locally.
-  Migrations have not been applied to Neon. The lane UI, Dexie outbox, and
-  printer integration remain unbuilt.
+  Commit `1d53d13` is pushed; PR creation is blocked because the active GitHub
+  token cannot create pull requests. Migrations have not been applied to Neon.
+  The lane UI, Dexie outbox, and printer integration remain unbuilt.
 
 ## Before coding
 
