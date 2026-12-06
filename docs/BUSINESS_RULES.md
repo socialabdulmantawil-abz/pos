@@ -34,12 +34,31 @@ deferred.
 
 ## Checkout and sales
 
-- The initial completed-sale flow accepts cash only. Save the quoted item
-  details and the cash received; calculate any change due.
-- A completed sale deducts inventory at the same time. Reject the entire sale
-  if any item would take branch stock below zero.
-- Do not apply discounts or taxes in this first sales flow. BIR/VAT, other
-  payment methods, split tenders, receipts, and offline sync remain deferred.
+- Accept cash and manually recorded e-wallet tenders. A sale may split payment
+  between one cash tender and one e-wallet tender; require a reference for the
+  e-wallet payment. Do not integrate directly with an e-wallet provider.
+- Snapshot quoted item prices, gross line totals, discounts, payment tenders,
+  and change due on each completed sale.
+- Apply discounts only to products explicitly tagged as BNPC 5% or statutory
+  20%. Do not add discretionary discounts. Cashiers may apply an eligible
+  Senior Citizen or PWD discount; overrides and discretionary discounts are
+  not part of this flow. Only owners and managers may configure product
+  discount tags.
+- Apply the documented BNPC 5% discount to at most PHP 2,500 of eligible
+  purchases, with a PHP 125 discount cap per beneficiary per Monday-to-Sunday
+  week in Philippine time. Apply the documented 20% statutory discount only
+  to products tagged for it. Require the beneficiary type and ID to claim
+  either discount. Store a keyed hash of the ID and its last four characters,
+  not the full ID.
+- A normal online sale is rejected if it would make branch stock negative.
+  Offline sales use a signed cached catalog and a unique request ID. Sync may
+  make stock negative when multiple lanes sold the same stock; flag those
+  sales for manager reconciliation. Block utang and weekly-capped BNPC
+  discounts while offline.
+- The API provides an internal, non-fiscal receipt reference and receipt data.
+  It must say that it is not a BIR tax invoice. BIR/VAT, official invoice
+  numbering, and printer integration remain deferred until launch requirements
+  are confirmed.
 
 ## Inventory
 
@@ -67,7 +86,11 @@ Source: [DTI, March 2024](https://dti.gov.ph/news/dti-da-doe-increase-senior-cit
 
 ## Privacy
 
-Collect only needed customer data, record consent, and follow the Data Privacy Act of 2012.
+Collect only needed customer data, record consent, and follow the Data Privacy
+Act of 2012. Discount IDs are used only to enforce weekly limits; retain a
+keyed hash and the last four characters rather than the full ID. Keep
+`DISCOUNT_ID_HASH_KEY` stable; changing it prevents new hashes from matching
+prior weekly-use records.
 
 ## Open questions
 
@@ -79,4 +102,4 @@ Collect only needed customer data, record consent, and follow the Data Privacy A
   Confirm later by testing the physical scale and printer.
 - [ ] Will your own riders deliver? Is there a delivery fee?
   Confirm later from the store's planned delivery operating procedure.
-- [ ] Who may give discounts, void sales and process returns?
+- [ ] Who may void sales and process returns?

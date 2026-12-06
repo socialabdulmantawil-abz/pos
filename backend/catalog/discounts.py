@@ -1,0 +1,7 @@
+from decimal import Decimal
+
+
+BNPC_DISCOUNT_RATE = Decimal('0.05')
+BNPC_WEEKLY_SPEND_LIMIT = Decimal('2500.00')
+BNPC_WEEKLY_DISCOUNT_LIMIT = Decimal('125.00')
+STATUTORY_DISCOUNT_RATE = Decimal('0.20')

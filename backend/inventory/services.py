@@ -161,7 +161,7 @@ def record_manual_movement(
 
 
 @transaction.atomic
-def deduct_sale_stock(sale: Sale) -> None:
+def deduct_sale_stock(sale: Sale, *, allow_negative: bool = False) -> bool:
     lines = list(
         SaleLine.objects.select_related('product_unit')
         .filter(sale=sale)
@@ -182,7 +182,7 @@ def deduct_sale_stock(sale: Sale) -> None:
     quantity_by_line: dict[UUID, Decimal] = {}
     for line in lines:
         product = products.get(line.product_unit.product_id)
-        if product is None or not product.is_active:
+        if product is None or (not product.is_active and not allow_negative):
             raise InventoryRuleViolation(
                 'Product is no longer active; sale was not completed'
             )
@@ -208,6 +208,7 @@ def deduct_sale_stock(sale: Sale) -> None:
         )
         .order_by('product_id')
     }
+    oversold = False
     for product_id, required in required_by_product.items():
         product = products[product_id]
         balance = balances.get(product_id)
@@ -217,10 +218,16 @@ def deduct_sale_stock(sale: Sale) -> None:
             raise InventoryRuleViolation(
                 'Product base unit changed after inventory was initialized'
             )
-        if available < required:
+        if available < required and not allow_negative:
             raise InsufficientStockError(
                 f'Insufficient stock for {product.sku}: {available} '
                 f'{base_unit} available, {required} {base_unit} requested'
+            )
+        if available < required:
+            oversold = True
+        if balance is None:
+            raise InventoryRuleViolation(
+                f'Opening stock has not been recorded for {product.sku}'
             )
 
     for line in lines:
@@ -237,10 +244,15 @@ def deduct_sale_stock(sale: Sale) -> None:
             quantity_delta=-quantity,
             balance_after=balance.on_hand,
             base_unit=line.base_unit,
-            reason=f'Sale {sale.id}',
+            reason=(
+                f'Offline sale {sale.id}'
+                if sale.is_offline
+                else f'Sale {sale.id}'
+            ),
             sale_line=line,
             created_by=sale.cashier,
         )
 
     for balance in balances.values():
         balance.save(update_fields=['on_hand', 'updated_at'])
+    return oversold

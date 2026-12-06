@@ -219,6 +219,11 @@ def create_product(request: HttpRequest, payload: ProductInput):
     require_csrf_token(request)
     require_roles(request.user, *PRODUCT_EDITORS)
     _validate_product_choices(payload)
+    if (
+        request.user.role == User.ROLE_STOCK_CLERK
+        and payload.discount_type != Product.DISCOUNT_NONE
+    ):
+        raise HttpError(403, 'Only owners and managers may configure discounts')
     category = _category_for_business(payload.category_id, request.user.business_id)
     if Product.objects.filter(
         business_id=request.user.business_id,
@@ -254,6 +259,11 @@ def update_product(request: HttpRequest, product_id: UUID, payload: ProductInput
     product = _product_for_business(product_id, request.user.business_id)
     product = Product.objects.select_for_update().get(id=product.id)
     category = _category_for_business(payload.category_id, request.user.business_id)
+    if (
+        request.user.role == User.ROLE_STOCK_CLERK
+        and payload.discount_type != product.discount_type
+    ):
+        raise HttpError(403, 'Only owners and managers may configure discounts')
 
     if product.base_unit != payload.base_unit:
         from inventory.models import InventoryBalance

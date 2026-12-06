@@ -2,6 +2,30 @@
 
 Add the newest entry at the top.
 
+## 2026-12-06: checkout payment and offline policies approved
+
+- **Done:** Implemented local backend changes on
+  `phase2/payment-discounts-offline` for cash/e-wallet split tenders,
+  product-tagged Senior Citizen/PWD discounts with keyed-ID minimization,
+  internal non-fiscal receipt data, signed branch catalogs, idempotent offline
+  sale sync, and oversell flags. Weekly-capped BNPC discounts and utang are
+  blocked offline; statutory product-tagged discounts remain available from
+  the signed catalog. Added protections so stock clerks cannot configure
+  product discount tags. All 87 Django tests, `npm run build`,
+  `makemigrations --check --dry-run`, and `git diff --check` pass.
+  Migrations have not been applied to Neon.
+- **In progress:** Commit `1d53d13` is pushed to
+  `phase2/payment-discounts-offline`. PR creation was attempted but GitHub
+  rejected it because the active token lacks permission to create pull
+  requests; no PR exists.
+- **Problems:** The Next.js/Tauri lane app, Dexie outbox, and printer UI do not
+  exist in this repository; this work provides backend protocol support only.
+  Rotating Django's signing key while offline outboxes contain sales can make
+  their signed catalogs unusable.
+- **Next:** Create a PR after pull-request permission is available, then review
+  and merge it. Keep Neon migrations unapplied; the offline client and
+  receipt-printing work remain follow-up tasks.
+
 ## 2026-12-06: scope confirmed for scale and deferred areas
 
 - **Done:** Owner confirmed no further product-list review or loading is needed
