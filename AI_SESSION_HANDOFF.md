@@ -2,6 +2,20 @@
 
 Add the newest entry at the top.
 
+## 2026-12-06: Neon migration testing
+
+- **Done:** Created schema-only Neon branch `migration-test-20261206`
+  (`br-sparkling-poetry-bdkf09l5`, expires 2026-12-13). Applied all Django
+  migrations using a direct connection; all 3 discovered Django tests passed
+  against PostgreSQL 18.7. `npm run build` and `makemigrations --check --dry-run`
+  passed. Confirmed production has no `django_migrations` table, so its schema
+  remains untouched. Added the correct test-discovery working directory to the
+  README.
+- **Problems:** Running `manage.py test` from the repository root discovered no
+  tests; running it from `backend` discovers all 3 current tests.
+- **Next:** Review and explicitly approve migrating production; then continue
+  role and branch APIs.
+
 ## 2026-12-06: Neon Postgres setup
 
 - **Done:** Linked Neon project `blue-fire-30620832` to the `production` branch;
