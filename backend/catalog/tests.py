@@ -1,5 +1,6 @@
 from datetime import timedelta
 from decimal import Decimal
+from uuid import uuid4
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
@@ -10,6 +11,7 @@ from accounts.models import User, UserBranch
 from catalog.credit import has_paid_required_utang, increased_utang_limit
 from catalog.models import Barcode, Category, Price, Product, ProductUnit
 from organizations.models import Branch, Business
+from inventory.models import InventoryBalance, InventoryMovement
 from sales.models import Sale
 
 
@@ -519,6 +521,28 @@ class CheckoutCoreAPITests(TestCase):
             created_by=self.owner,
         )
 
+    def record_opening_stock(
+        self,
+        quantity,
+        branch=None,
+        product=None,
+    ):
+        self.client.force_login(self.owner)
+        response = self.client.post(
+            '/api/v1/inventory/movements',
+            data={
+                'branch_id': str((branch or self.branch).id),
+                'product_id': str((product or self.product).id),
+                'movement_type': 'opening',
+                'quantity_delta': str(quantity),
+                'reason': 'Opening stock',
+                'request_id': str(uuid4()),
+            },
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        return response
+
     def test_quote_selects_retail_below_25_and_wholesale_at_25(self):
         self.add_price(Price.RETAIL, '50.00', '1')
         self.add_price(Price.WHOLESALE, '45.00', '25')
@@ -678,6 +702,7 @@ class CheckoutCoreAPITests(TestCase):
 
     def test_cash_sale_persists_price_snapshots_and_computes_change(self):
         self.add_price(Price.RETAIL, '50.00', '1')
+        self.record_opening_stock('10')
         self.client.force_login(self.cashier)
 
         response = self.client.post(
@@ -702,9 +727,21 @@ class CheckoutCoreAPITests(TestCase):
         self.assertEqual(sale.cash_received, Decimal('100.00'))
         self.assertEqual(sale.change_due, Decimal('25.00'))
         self.assertEqual(line.quantity, Decimal('1.500'))
+        self.assertEqual(line.base_unit, 'kg')
+        self.assertEqual(line.unit_factor, Decimal('1.000'))
         self.assertEqual(line.unit_price, Decimal('50.00'))
         self.assertEqual(line.line_total, Decimal('75.00'))
         self.assertEqual(line.product_name, 'Rice')
+        balance = InventoryBalance.objects.get(
+            branch=self.branch,
+            product=self.product,
+        )
+        self.assertEqual(balance.on_hand, Decimal('8.500000'))
+        movement = InventoryMovement.objects.get(
+            sale_line=line,
+            movement_type=InventoryMovement.SALE,
+        )
+        self.assertEqual(movement.quantity_delta, Decimal('-1.500000'))
 
         self.product.name = 'Rice renamed'
         self.product.save(update_fields=['name'])
@@ -712,9 +749,106 @@ class CheckoutCoreAPITests(TestCase):
         self.assertEqual(detail.status_code, 200, detail.content)
         self.assertEqual(detail.json()['items'][0]['product_name'], 'Rice')
 
+    def test_cash_sale_deducts_stock_using_snapshotted_unit_factor(self):
+        case_unit = ProductUnit.objects.create(
+            business=self.business,
+            product=self.product,
+            name='sack',
+            factor='25',
+            is_base=False,
+        )
+        Price.objects.create(
+            business=self.business,
+            product_unit=case_unit,
+            tier=Price.RETAIL,
+            min_qty='1',
+            amount='50.00',
+            effective_from=timezone.now() - timedelta(days=1),
+            created_by=self.owner,
+        )
+        self.record_opening_stock('100')
+        self.client.force_login(self.cashier)
+
+        response = self.client.post(
+            '/api/v1/sales/',
+            data={
+                'branch_id': str(self.branch.id),
+                'items': [{'product_unit_id': str(case_unit.id), 'quantity': '2'}],
+                'cash_received': '100.00',
+                'request_id': 'e389fc20-5f23-4f25-8708-dd5d55854f8d',
+            },
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200, response.content)
+        line = Sale.objects.get(id=response.json()['id']).items.get()
+        self.assertEqual(line.unit_factor, Decimal('25.000'))
+        self.assertEqual(line.base_unit, 'kg')
+        self.assertEqual(
+            InventoryBalance.objects.get(
+                branch=self.branch,
+                product=self.product,
+            ).on_hand,
+            Decimal('50.000000'),
+        )
+        self.assertEqual(
+            line.inventory_movement.quantity_delta,
+            Decimal('-50.000000'),
+        )
+
+    def test_cash_sale_with_insufficient_stock_is_rolled_back(self):
+        self.add_price(Price.RETAIL, '50.00', '1')
+        self.record_opening_stock('1')
+        self.client.force_login(self.cashier)
+
+        response = self.client.post(
+            '/api/v1/sales/',
+            data={
+                'branch_id': str(self.branch.id),
+                'items': [{'product_unit_id': str(self.unit.id), 'quantity': '2'}],
+                'cash_received': '100.00',
+                'request_id': '4f39db19-1085-45da-8ec6-6586a506858d',
+            },
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertFalse(Sale.objects.exists())
+        self.assertEqual(
+            InventoryBalance.objects.get(
+                branch=self.branch,
+                product=self.product,
+            ).on_hand,
+            Decimal('1.000000'),
+        )
+        self.assertFalse(
+            InventoryMovement.objects.filter(
+                movement_type=InventoryMovement.SALE,
+            ).exists()
+        )
+
+    def test_cash_sale_is_blocked_when_branch_has_no_opening_stock(self):
+        self.add_price(Price.RETAIL, '50.00', '1')
+        self.client.force_login(self.cashier)
+
+        response = self.client.post(
+            '/api/v1/sales/',
+            data={
+                'branch_id': str(self.branch.id),
+                'items': [{'product_unit_id': str(self.unit.id), 'quantity': '1'}],
+                'cash_received': '50.00',
+                'request_id': 'f653434e-df1d-40f3-b5a3-4f85c40fd96c',
+            },
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertFalse(Sale.objects.exists())
+
     def test_cash_sale_aggregates_items_and_retry_does_not_duplicate_sale(self):
         self.add_price(Price.RETAIL, '50.00', '1')
         self.add_price(Price.WHOLESALE, '45.00', '25')
+        self.record_opening_stock('30')
         self.client.force_login(self.cashier)
         payload = {
             'branch_id': str(self.branch.id),
@@ -747,9 +881,23 @@ class CheckoutCoreAPITests(TestCase):
         self.assertEqual(first.json()['items'][0]['price_tier'], 'wholesale')
         self.assertEqual(Sale.objects.count(), 1)
         self.assertEqual(Sale.objects.get().items.count(), 1)
+        self.assertEqual(
+            InventoryBalance.objects.get(
+                branch=self.branch,
+                product=self.product,
+            ).on_hand,
+            Decimal('5.000000'),
+        )
+        self.assertEqual(
+            InventoryMovement.objects.filter(
+                movement_type=InventoryMovement.SALE,
+            ).count(),
+            1,
+        )
 
     def test_cash_sale_rejects_insufficient_cash_and_reused_request_payload(self):
         self.add_price(Price.RETAIL, '50.00', '1')
+        self.record_opening_stock('10')
         self.client.force_login(self.cashier)
         payload = {
             'branch_id': str(self.branch.id),
@@ -782,9 +930,17 @@ class CheckoutCoreAPITests(TestCase):
         self.assertEqual(created.status_code, 200, created.content)
         self.assertEqual(conflict.status_code, 409)
         self.assertEqual(Sale.objects.count(), 1)
+        self.assertEqual(
+            InventoryBalance.objects.get(
+                branch=self.branch,
+                product=self.product,
+            ).on_hand,
+            Decimal('8.000000'),
+        )
 
     def test_cash_sale_requires_assigned_branch_and_cannot_sell_other_business_unit(self):
         self.add_price(Price.RETAIL, '50.00', '1')
+        self.record_opening_stock('10')
         self.client.force_login(self.cashier)
         payload = {
             'branch_id': str(self.other_branch.id),
@@ -832,6 +988,7 @@ class CheckoutCoreAPITests(TestCase):
 
     def test_owner_can_sell_at_any_active_branch_and_sales_are_business_scoped(self):
         self.add_price(Price.RETAIL, '50.00', '1')
+        self.record_opening_stock('10', branch=self.other_branch)
         self.client.force_login(self.owner)
 
         response = self.client.post(

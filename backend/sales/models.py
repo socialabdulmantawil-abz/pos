@@ -69,6 +69,8 @@ class SaleLine(BusinessModel):
     sku = models.CharField(max_length=100)
     product_name = models.CharField(max_length=300)
     unit_name = models.CharField(max_length=100)
+    base_unit = models.CharField(max_length=10)
+    unit_factor = models.DecimalField(max_digits=12, decimal_places=3)
     quantity = models.DecimalField(
         max_digits=12,
         decimal_places=3,

@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from accounts.models import User
 from catalog.pricing import CheckoutQuoteLine
+from inventory.services import deduct_sale_stock
 from organizations.models import Branch, Business
 
 from .models import Sale, SaleLine
@@ -42,6 +43,8 @@ def record_cash_sale(
                 sku=line['sku'],
                 product_name=line['product_name'],
                 unit_name=line['unit_name'],
+                base_unit=line['base_unit'],
+                unit_factor=line['unit_factor'],
                 quantity=line['quantity'],
                 price_tier=line['price_tier'],
                 unit_price=line['unit_price'],
@@ -50,4 +53,5 @@ def record_cash_sale(
             for line_number, line in enumerate(lines, start=1)
         ]
     )
+    deduct_sale_stock(sale)
     return sale

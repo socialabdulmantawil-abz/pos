@@ -2,19 +2,33 @@
 
 Add the newest entry at the top.
 
+## 2026-12-06: branch inventory ledger
+
+- **Done:** Confirmed cash-only sales were merged in PR #11 and started
+  `phase2/inventory-ledger` from the updated `origin/main`. The owner approved
+  branch/base-unit stock, owner/manager opening and adjustment movements,
+  product-unit conversion on sales, and blocking sales below zero. Inventory
+  models, movement endpoints, base-unit snapshots, and atomic sale deductions
+  are implemented. The inventory migration is local only and not applied to
+  Neon. All 79 Django tests pass; `npm run build` and
+  `makemigrations --check --dry-run` pass.
+- **In progress:** Review and merge of the pushed inventory branch.
+- **Problems:** None.
+- **Next:** Review and merge the pull request. Do not apply migrations to Neon.
+
 ## 2026-12-06: cash-only sales recording
 
 - **Done:** Confirmed the customer credit ledger was merged in PR #10 and
   started `phase2/sales-persistence` from the updated `origin/main`. Reused
   checkout price calculation for a cash-only sale API that persists immutable
-  line snapshots, cash received, and computed change. Inventory deductions,
-  discounts, receipts, non-cash tenders, and offline sync remain out of scope.
+  line snapshots, cash received, and computed change. This was merged in PR
+  #11. Discounts, receipts, non-cash tenders, and offline sync remain deferred.
   All 69 Django tests pass; `npm run build` and
   `makemigrations --check --dry-run` pass.
-- **In progress:** Review and merge of the pushed sales branch.
+- **In progress:** Inventory ledger implementation.
 - **Problems:** None.
-- **Next:** Review and merge the pull request. Do not apply sales or credit
-  migrations to Neon without explicit approval.
+- **Next:** Add branch stock tracking and atomic sale deductions. Do not apply
+  sales or credit migrations to Neon without explicit approval.
 
 ## 2026-12-06: customer credit ledger
 
@@ -28,11 +42,10 @@ Add the newest entry at the top.
   and has not been applied to Neon. Added focused ledger tests, corrected the
   credit-summary API's missing timezone import, and verified 64 Django tests,
   `npm run build`, and `makemigrations --check --dry-run`.
-- **In progress:** Review and merge of the pushed
-  `phase2/customer-credit-ledger` branch.
+- **In progress:** Complete; merged in PR #10.
 - **Problems:** None.
-- **Next:** Review and merge the feature branch. Do not apply the credit
-  migration to Neon without explicit approval.
+- **Next:** Keep the credit migration unapplied to Neon without explicit
+  approval.
 
 ## 2026-12-06: checkout pricing foundation
 

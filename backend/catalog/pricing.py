@@ -25,6 +25,8 @@ class CheckoutQuoteLine(TypedDict):
     sku: str
     product_name: str
     unit_name: str
+    base_unit: str
+    unit_factor: Decimal
     quantity: Decimal
     price_tier: str
     unit_price: Decimal
@@ -119,6 +121,8 @@ def quote_checkout_items(
             sku=unit.product.sku,
             product_name=unit.product.name,
             unit_name=unit.name,
+            base_unit=unit.product.base_unit,
+            unit_factor=unit.factor,
             quantity=quantity,
             price_tier=tier,
             unit_price=price.amount,
