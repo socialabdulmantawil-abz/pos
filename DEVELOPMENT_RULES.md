@@ -27,3 +27,10 @@
 - Small commits, one purpose each.
 - Database migrations are reviewed before they run on real data.
 - Back up before any production migration and test that restores work.
+
+## Git workflow
+
+- Start every change from an up-to-date `main` and make it on a new working branch. Do not edit or commit directly on `main`.
+- Commit and push each successful, coherent edit to the working branch before beginning another change.
+- Fetch and verify the local branch matches its GitHub remote after every push.
+- Never force-push, overwrite remote changes, or include secrets, local environments, or generated databases in a commit.
