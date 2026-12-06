@@ -9,8 +9,9 @@
   session endpoints are implemented.
 - Neon Postgres is linked to the `production` branch; Django now loads the
   pooled connection URL from `.env.local`.
-- All initial migrations and the available Django tests pass on a temporary,
-  schema-only Neon branch. Production remains unmigrated.
+- All initial migrations are applied to Neon production and verified through
+  Django's pooled connection. The production database currently has no app
+  users or product records.
 
 ## Before coding
 
@@ -23,8 +24,8 @@
 ## Month 1: foundation
 
 - [x] Repository and environments
-- [x] Database schema and migrations (initial migrations validated on SQLite
-      and a schema-only Neon branch; production migration remains pending)
+- [x] Database schema and migrations (validated on SQLite and a schema-only
+      Neon branch, then applied to Neon production)
 - [ ] Logins and roles (authentication flows implemented; role enforcement
       and PIN reset remain)
 - [ ] Branches
