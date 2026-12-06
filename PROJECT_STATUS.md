@@ -1,6 +1,6 @@
 # Project Status
 
-**Current phase:** Month 2: Customer credit ledger (in progress)
+**Current phase:** Month 2: Cash-only sales recording (in progress)
 **Last updated:** 2026-12-06
 
 ## Progress
@@ -26,8 +26,11 @@
   increase after each fully repaid on-time loan, without a cap.
 - Customer credit records, loan schedules, payment allocation, cross-branch
   repayments, idempotent API requests, and one-time 15% overdue reductions are
-  implemented on `phase2/customer-credit-ledger`. The credit migration is not
-  applied to Neon.
+  merged in PR #10. The credit migration is not applied to Neon.
+- Cash-only sale recording with line-item price snapshots and cash-change
+  calculation is implemented and validated on `phase2/sales-persistence`.
+  Inventory deductions, discounts, receipts, and non-cash tenders remain
+  deferred.
 - BIR/VAT work is deferred until the store begins operating.
 - Neon Postgres is linked to the `production` branch; Django now loads the
   pooled connection URL from `.env.local`.
@@ -58,11 +61,12 @@
 - [x] Exit test for the approved initial catalog (50 loaded, 30 spot-checked;
       the remaining 250 are intentionally deferred)
 
-## Month 2: checkout foundation
+## Month 2: checkout and sales
 
 - [x] Price quote API using branch pricing and the confirmed quantity-25
       wholesale threshold
-- [ ] Customer credit ledger and repayment workflows validated, reviewed, and
-      merged (implementation and validation complete; review and merge pending)
+- [x] Customer credit ledger and repayment workflows implemented and merged
+- [ ] Cash-only sales persistence implemented and validated; review and merge
+      pending
 - [ ] Payment methods, discounts, receipts, and offline sync (deferred pending
       owner decisions)
