@@ -2,6 +2,17 @@
 
 Add the newest entry at the top.
 
+## 2026-12-06: scope confirmed for scale and deferred areas
+
+- **Done:** Owner confirmed no further product-list review or loading is needed
+  now. Additional checkout rules are deferred. Weighing-scale and delivery
+  confirmations are deferred until the physical setup and operating procedure
+  are available.
+- **Problems:** None.
+- **Next:** When the store is ready to test, confirm whether the scale prints
+  barcode labels and whether delivery is handled by store riders with a fee.
+  Until then, continue only with approved Month 1 work.
+
 ## 2026-12-06: wholesale and utang decisions
 
 - **Done:** Approved wholesale minimum quantity of 25. Approved utang terms:

@@ -25,6 +25,9 @@
   repayment requirement, a PHP 20,000 initial limit, and 15% limit increases
   for on-time payment.
 - BIR/VAT work is deferred until the store begins operating.
+- The remaining 250 source products will not be loaded for now.
+- Weighing-scale labels, delivery rules, and additional checkout rules are
+  deferred until implementation is ready.
 - Neon Postgres is linked to the `production` branch; Django now loads the
   pooled connection URL from `.env.local`.
 - All initial migrations are applied to Neon production and verified through

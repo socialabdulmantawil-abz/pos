@@ -47,5 +47,7 @@ Collect only needed customer data, record consent, and follow the Data Privacy A
 - [ ] Who can get utang, with what limit and due date?
 - [ ] What happens when a customer is over the limit or overdue?
 - [ ] Does the scale print barcode labels, or do cashiers type the weight?
+  Confirm later by testing the physical scale and printer.
 - [ ] Will your own riders deliver? Is there a delivery fee?
+  Confirm later from the store's planned delivery operating procedure.
 - [ ] Who may give discounts, void sales and process returns?
