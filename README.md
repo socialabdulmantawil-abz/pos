@@ -1,0 +1,31 @@
+# Grocery Store SaaS
+
+A system for a Philippine grocery with one main branch and two other branches. It is built by one developer, with full use targeted around June 2027.
+
+## Month 1 setup
+
+```powershell
+python -m venv .venv
+.\\.venv\\Scripts\\Activate.ps1
+python -m pip install -r backend/requirements.txt
+Copy-Item .env.example .env
+docker compose up -d postgres
+python backend/manage.py migrate
+python backend/manage.py runserver
+```
+
+## Where files go
+
+| File | Location | Purpose |
+| --- | --- | --- |
+| README.md | repo root | Overview |
+| AGENT.md | repo root | Instructions for the AI coding agent |
+| DEVELOPMENT_RULES.md | repo root | Coding and review rules |
+| PROJECT_STATUS.md | repo root | Current phase and checklist |
+| AI_SESSION_HANDOFF.md | repo root | Notes between coding sessions |
+| PRODUCT_REQUIREMENTS.md | docs/ | What the system must do |
+| ARCHITECTURE.md | docs/ | Stack and offline design |
+| DATABASE.md | docs/ | Tables and data rules |
+| BUSINESS_RULES.md | docs/ | Pricing, discounts, utang, compliance |
+| ROADMAP.md | docs/ | Six-month plan |
+| DECISION_LOG.md | docs/ | Decisions and their status |
