@@ -2,6 +2,21 @@
 
 Add the newest entry at the top.
 
+## 2026-12-06: first 50 production products loaded
+
+- **Done:** Provisioned Neon production business `My Grocery Store` / code
+  `MAIN BRANCH`, created the first owner account and main branch, and loaded
+  the first 50 rows from `philippine_grocery_top_300_products.csv`. Neon now
+  has 50 products, 50 barcodes, 50 retail prices, 50 wholesale prices, and 50
+  unit costs. The wholesale minimum quantity is 1. Categories were inferred
+  into Rice and Grains, Baking and Flour, Noodles and Pasta, and Canned Goods.
+  Automated spot checks matched 30 of 30 records. Added
+  `philippine_grocery_first_50.csv` and retained the 300-row source file.
+- **Problems:** No remaining code problems. The Month 1 source-load exit test
+  remains incomplete until all approved products are loaded.
+- **Next:** Review the 50 loaded products and categories, then decide whether
+  to load the next batch or wait for the owner's confirmed source list.
+
 ## 2026-12-06: product CSV import
 
 - **Done:** Implemented owner-only CSV preview and commit APIs for products,

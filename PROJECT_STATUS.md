@@ -16,6 +16,10 @@
   implemented and tested.
 - Owner-only CSV import preview and all-or-nothing commit APIs are implemented
   and tested, with [products_template.csv](products_template.csv) as the upload format.
+- Neon production has a first setup business and owner, plus the first 50
+  grocery products from [philippine_grocery_top_300_products.csv](philippine_grocery_top_300_products.csv).
+  A 30-product spot check passed against names, barcodes, costs, retail prices,
+  and wholesale prices.
 - Neon Postgres is linked to the `production` branch; Django now loads the
   pooled connection URL from `.env.local`.
 - All initial migrations are applied to Neon production and verified through
@@ -42,4 +46,5 @@
       approval/pull request synchronization pending)
 - [ ] Product import from spreadsheet (import APIs implemented; real products
       remain to be supplied and loaded)
-- [ ] Exit test: all products are loaded
+- [ ] Exit test: all products are loaded (first 50 of the 300 loaded and
+      spot-checked; remaining 250 pending)
