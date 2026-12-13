@@ -31,6 +31,14 @@ lane application and its Dexie outbox have not been built yet. Offline utang
 and weekly-capped BNPC discounts are blocked; other offline discounts use the
 product rules in the signed catalog.
 
+## Inventory receiving
+
+The backend records branch stock receipts through
+`/api/v1/inventory/receipts`. Owners and assigned-branch managers can submit
+idempotent receipts; configured product-unit quantities are converted to base
+stock in an atomic transaction. Supplier details and received costs are
+snapshotted on the receipt without changing catalog unit-cost history.
+
 ## Limits to design for
 
 - A signed catalog remains usable offline until the device refreshes it. A

@@ -67,9 +67,16 @@ deferred.
 - Record opening stock and subsequent adjustments as an auditable movement
   history. Only owners and managers may record these movements; managers must
   be assigned to the branch.
+- Record received goods as branch stock receipts. Enter quantities in a
+  configured product unit; snapshot its conversion factor and convert stock to
+  the product's base unit. Receipts capture supplier name, supplier reference,
+  and received unit cost. The received cost is a receipt snapshot and does not
+  change the catalog's effective-dated unit cost.
 - Convert sold product units to the base unit using the configured unit factor.
 - Stock starts at zero until opening stock is recorded. A product's base unit
   cannot be changed after inventory has been initialized.
+- Lot and expiry tracking, purchase orders, and supplier payments remain
+  deferred.
 
 ## Wholesale
 

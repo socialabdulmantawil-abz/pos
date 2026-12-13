@@ -1,3 +1,5 @@
+import hashlib
+import json
 from datetime import datetime
 from decimal import Decimal
 from typing import Literal
@@ -16,12 +18,14 @@ from core.permissions import require_roles
 from core.security import require_csrf_token
 from organizations.models import Branch
 
-from .models import InventoryBalance, InventoryMovement
+from .models import InventoryBalance, InventoryMovement, StockReceipt
 from .services import (
     InsufficientStockError,
     InventoryRequestConflict,
     InventoryRuleViolation,
+    StockReceiptItemData,
     record_manual_movement,
+    record_stock_receipt,
 )
 
 
@@ -53,6 +57,25 @@ class InventoryMovementInput(Schema):
     request_id: UUID
 
 
+class StockReceiptItemInput(Schema):
+    product_unit_id: UUID
+    quantity: Decimal = Field(gt=0, max_digits=12, decimal_places=3)
+    unit_cost: Decimal = Field(
+        ge=0,
+        max_digits=12,
+        decimal_places=4,
+        description='Cost per selected product unit, in the business currency.',
+    )
+
+
+class StockReceiptInput(Schema):
+    branch_id: UUID
+    supplier_name: str = Field(default='', max_length=200)
+    supplier_reference: str = Field(default='', max_length=100)
+    items: list[StockReceiptItemInput] = Field(min_length=1, max_length=100)
+    request_id: UUID
+
+
 class InventoryMovementOutput(Schema):
     id: UUID
     branch_id: UUID
@@ -66,6 +89,33 @@ class InventoryMovementOutput(Schema):
     sale_line_id: UUID | None
     created_by_id: UUID
     created_at: datetime
+
+
+class StockReceiptItemOutput(Schema):
+    line_number: int
+    product_id: UUID
+    product_unit_id: UUID
+    sku: str
+    product_name: str
+    unit_name: str
+    base_unit: str
+    unit_factor: Decimal
+    quantity: Decimal
+    quantity_base: Decimal
+    unit_cost: Decimal
+    base_unit_cost: Decimal
+    line_total: Decimal
+
+
+class StockReceiptOutput(Schema):
+    id: UUID
+    branch_id: UUID
+    supplier_name: str
+    supplier_reference: str
+    request_id: UUID
+    created_by_id: UUID
+    created_at: datetime
+    items: list[StockReceiptItemOutput]
 
 
 def _branch_for_user(request: HttpRequest, branch_id: UUID) -> Branch:
@@ -104,6 +154,74 @@ def _movement_output(movement: InventoryMovement) -> dict:
     }
 
 
+def _receipt_fingerprint(
+    *,
+    branch_id: UUID,
+    supplier_name: str,
+    supplier_reference: str,
+    items: list[StockReceiptItemInput],
+) -> str:
+    payload = {
+        'branch_id': str(branch_id),
+        'supplier_name': supplier_name,
+        'supplier_reference': supplier_reference,
+        'items': [
+            {
+                'product_unit_id': str(item.product_unit_id),
+                'quantity': format(item.quantity.normalize(), 'f'),
+                'unit_cost': format(item.unit_cost.normalize(), 'f'),
+            }
+            for item in items
+        ],
+    }
+    return hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(',', ':')).encode()
+    ).hexdigest()
+
+
+def _receipt_output(receipt: StockReceipt) -> dict:
+    return {
+        'id': receipt.id,
+        'branch_id': receipt.branch_id,
+        'supplier_name': receipt.supplier_name,
+        'supplier_reference': receipt.supplier_reference,
+        'request_id': receipt.request_id,
+        'created_by_id': receipt.created_by_id,
+        'created_at': receipt.created_at,
+        'items': [
+            {
+                'line_number': line.line_number,
+                'product_id': line.product_id,
+                'product_unit_id': line.product_unit_id,
+                'sku': line.sku,
+                'product_name': line.product_name,
+                'unit_name': line.unit_name,
+                'base_unit': line.base_unit,
+                'unit_factor': line.unit_factor,
+                'quantity': line.quantity,
+                'quantity_base': line.quantity_base,
+                'unit_cost': line.received_unit_cost,
+                'base_unit_cost': line.base_unit_cost,
+                'line_total': line.line_total,
+            }
+            for line in receipt.items.order_by('line_number')
+        ],
+    }
+
+
+def _stock_receipt_for_user(request: HttpRequest, receipt_id: UUID) -> StockReceipt:
+    require_roles(request.user, *INVENTORY_MANAGERS)
+    try:
+        receipt = StockReceipt.objects.prefetch_related('items').get(
+            id=receipt_id,
+            business_id=request.user.business_id,
+        )
+    except StockReceipt.DoesNotExist as exc:
+        raise HttpError(404, 'Stock receipt not found') from exc
+    _branch_for_user(request, receipt.branch_id)
+    return receipt
+
+
 @router.get('/balances', response=list[InventoryBalanceOutput], auth=django_auth)
 def list_inventory_balances(request: HttpRequest, branch_id: UUID):
     require_roles(request.user, *INVENTORY_VIEWERS)
@@ -137,6 +255,82 @@ def list_inventory_balances(request: HttpRequest, branch_id: UUID):
         }
         for product in products
     ]
+
+
+@router.post('/receipts', response=StockReceiptOutput, auth=django_auth)
+def create_stock_receipt(request: HttpRequest, payload: StockReceiptInput):
+    require_csrf_token(request)
+    require_roles(request.user, *INVENTORY_MANAGERS)
+    branch = _branch_for_user(request, payload.branch_id)
+    supplier_name = payload.supplier_name.strip()
+    supplier_reference = payload.supplier_reference.strip()
+    fingerprint = _receipt_fingerprint(
+        branch_id=branch.id,
+        supplier_name=supplier_name,
+        supplier_reference=supplier_reference,
+        items=payload.items,
+    )
+    items: list[StockReceiptItemData] = [
+        {
+            'product_unit_id': item.product_unit_id,
+            'quantity': item.quantity,
+            'unit_cost': item.unit_cost,
+        }
+        for item in payload.items
+    ]
+
+    try:
+        receipt = record_stock_receipt(
+            business=request.user.business,
+            branch=branch,
+            created_by=request.user,
+            request_id=payload.request_id,
+            request_fingerprint=fingerprint,
+            supplier_name=supplier_name,
+            supplier_reference=supplier_reference,
+            items=items,
+        )
+    except InventoryRequestConflict as exc:
+        raise HttpError(409, str(exc)) from exc
+    except InventoryRuleViolation as exc:
+        raise HttpError(409, str(exc)) from exc
+    except IntegrityError:
+        receipt = StockReceipt.objects.filter(
+            business_id=request.user.business_id,
+            request_id=payload.request_id,
+        ).first()
+        if receipt is None:
+            raise
+        if receipt.request_fingerprint != fingerprint:
+            raise HttpError(
+                409,
+                'Request ID was already used for a different stock receipt',
+            )
+    return _receipt_output(receipt)
+
+
+@router.get('/receipts', response=list[StockReceiptOutput], auth=django_auth)
+def list_stock_receipts(
+    request: HttpRequest,
+    branch_id: UUID,
+    limit: int = Query(100, ge=1, le=500),
+):
+    require_roles(request.user, *INVENTORY_MANAGERS)
+    branch = _branch_for_user(request, branch_id)
+    receipts = StockReceipt.objects.filter(
+        business_id=request.user.business_id,
+        branch=branch,
+    ).prefetch_related('items').order_by('-created_at', '-id')
+    return [_receipt_output(receipt) for receipt in receipts[:limit]]
+
+
+@router.get(
+    '/receipts/{receipt_id}',
+    response=StockReceiptOutput,
+    auth=django_auth,
+)
+def get_stock_receipt(request: HttpRequest, receipt_id: UUID):
+    return _receipt_output(_stock_receipt_for_user(request, receipt_id))
 
 
 @router.get('/movements', response=list[InventoryMovementOutput], auth=django_auth)

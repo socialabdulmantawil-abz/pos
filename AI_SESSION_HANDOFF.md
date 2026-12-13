@@ -2,6 +2,28 @@
 
 Add the newest entry at the top.
 
+## 2026-12-13: stock-receiving API
+
+- **Done:** Implemented `POST /api/v1/inventory/receipts` and receipt
+  list/detail endpoints. Owners and managers assigned to the branch can record
+  supplier/reference and received unit cost, with quantities in configured
+  product units converted to base units. Receipt creation, inventory balances,
+  and movement history are atomic and idempotent. Received costs are receipt
+  snapshots; they do not update catalog `UnitCost`. Added receipt models and
+  migration, tests, and business/architecture documentation. Production was
+  inspected read-only: 50 products, product units, unit costs, and barcodes;
+  100 prices; no inventory balances/movements, customers, or sales.
+- **Validation:** 91 Django tests passed against in-memory SQLite; the
+  inventory-specific suite has 11 tests. Django checks,
+  `makemigrations --check --dry-run`, and `git diff --check` pass.
+- **Problems:** This adds a backend API only; there is no receiving UI.
+  An initial test invocation picked up the configured Neon connection; it was
+  stopped, and its `test_neondb` database was removed with owner approval.
+  Production `neondb` has no receiving tables and was not migrated.
+- **Next:** Review/create a PR when GitHub permissions allow. Apply the
+  migration to Neon only after explicit approval, then enter stock from actual
+  receiving records or a physical count. Lot/expiry tracking remains deferred.
+
 ## 2026-12-06: Neon production migrations applied
 
 - **Done:** After explicit owner approval, applied all pending Django
