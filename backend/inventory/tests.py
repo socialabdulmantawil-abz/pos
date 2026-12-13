@@ -2,10 +2,16 @@ from decimal import Decimal
 from uuid import uuid4
 
 from django.test import Client, TestCase
+from django.utils import timezone
 
 from accounts.models import User, UserBranch
-from catalog.models import Category, Product
-from inventory.models import InventoryBalance, InventoryMovement
+from catalog.models import Category, Product, ProductUnit, UnitCost
+from inventory.models import (
+    InventoryBalance,
+    InventoryMovement,
+    StockReceipt,
+    StockReceiptLine,
+)
 from organizations.models import Branch, Business
 
 
@@ -89,6 +95,46 @@ class InventoryAPITests(TestCase):
                 'movement_type': movement_type,
                 'quantity_delta': str(quantity_delta),
                 'reason': reason,
+                'request_id': str(request_id or uuid4()),
+            },
+            content_type='application/json',
+        )
+
+    def create_product_units(self):
+        base_unit = ProductUnit.objects.create(
+            business=self.business,
+            product=self.product,
+            name='kg',
+            factor=Decimal('1'),
+            is_base=True,
+        )
+        case_unit = ProductUnit.objects.create(
+            business=self.business,
+            product=self.product,
+            name='case',
+            factor=Decimal('12'),
+            is_base=False,
+        )
+        return base_unit, case_unit
+
+    def post_receipt(
+        self,
+        items,
+        *,
+        request_id=None,
+        branch=None,
+        user=None,
+        supplier_name='Wholesale Supplier',
+        supplier_reference='INV-100',
+    ):
+        self.client.force_login(user or self.manager)
+        return self.client.post(
+            '/api/v1/inventory/receipts',
+            data={
+                'branch_id': str((branch or self.branch).id),
+                'supplier_name': supplier_name,
+                'supplier_reference': supplier_reference,
+                'items': items,
                 'request_id': str(request_id or uuid4()),
             },
             content_type='application/json',
@@ -271,4 +317,148 @@ class InventoryAPITests(TestCase):
         self.product.refresh_from_db()
         self.assertEqual(self.product.base_unit, 'kg')
 
-# Create your tests here.
+    def test_receipt_converts_units_updates_stock_and_keeps_cost_snapshot(self):
+        _, case_unit = self.create_product_units()
+        original_cost = UnitCost.objects.create(
+            business=self.business,
+            product=self.product,
+            amount=Decimal('20.0000'),
+            effective_from=timezone.now(),
+            created_by=self.owner,
+        )
+
+        response = self.post_receipt([
+            {
+                'product_unit_id': str(case_unit.id),
+                'quantity': '2',
+                'unit_cost': '300',
+            },
+        ])
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['supplier_name'], 'Wholesale Supplier')
+        self.assertEqual(response.json()['supplier_reference'], 'INV-100')
+        self.assertEqual(response.json()['items'][0]['quantity_base'], '24.000000')
+        self.assertEqual(response.json()['items'][0]['base_unit_cost'], '25.0000')
+        self.assertEqual(response.json()['items'][0]['line_total'], '600.0000000')
+        self.assertEqual(
+            InventoryBalance.objects.get(
+                branch=self.branch,
+                product=self.product,
+            ).on_hand,
+            Decimal('24.000000'),
+        )
+        movement = InventoryMovement.objects.get()
+        self.assertEqual(movement.movement_type, InventoryMovement.RECEIPT)
+        self.assertEqual(movement.quantity_delta, Decimal('24.000000'))
+        self.assertIsNotNone(movement.receipt_line_id)
+        self.assertEqual(StockReceipt.objects.count(), 1)
+        self.assertEqual(StockReceiptLine.objects.count(), 1)
+        self.assertEqual(UnitCost.objects.get().id, original_cost.id)
+
+        list_response = self.client.get(
+            f'/api/v1/inventory/receipts?branch_id={self.branch.id}'
+        )
+        detail_response = self.client.get(
+            f'/api/v1/inventory/receipts/{response.json()["id"]}'
+        )
+        self.assertEqual(list_response.status_code, 200)
+        self.assertEqual(len(list_response.json()), 1)
+        self.assertEqual(detail_response.status_code, 200)
+        self.assertEqual(
+            detail_response.json()['items'][0]['unit_name'],
+            'case',
+        )
+
+    def test_receipt_retries_are_idempotent_and_conflicts_are_rejected(self):
+        _, case_unit = self.create_product_units()
+        request_id = uuid4()
+        items = [{
+            'product_unit_id': str(case_unit.id),
+            'quantity': '2',
+            'unit_cost': '300',
+        }]
+
+        first = self.post_receipt(items, request_id=request_id)
+        retry = self.post_receipt(items, request_id=request_id)
+        conflict = self.post_receipt(
+            [{
+                'product_unit_id': str(case_unit.id),
+                'quantity': '3',
+                'unit_cost': '300',
+            }],
+            request_id=request_id,
+        )
+
+        self.assertEqual(first.status_code, 200, first.content)
+        self.assertEqual(retry.status_code, 200, retry.content)
+        self.assertEqual(first.json()['id'], retry.json()['id'])
+        self.assertEqual(conflict.status_code, 409)
+        self.assertEqual(StockReceipt.objects.count(), 1)
+        self.assertEqual(InventoryMovement.objects.count(), 1)
+        self.assertEqual(
+            InventoryBalance.objects.get(
+                branch=self.branch,
+                product=self.product,
+            ).on_hand,
+            Decimal('24.000000'),
+        )
+
+    def test_receipt_requires_receiving_role_and_assigned_branch(self):
+        _, case_unit = self.create_product_units()
+        items = [{
+            'product_unit_id': str(case_unit.id),
+            'quantity': '1',
+            'unit_cost': '300',
+        }]
+
+        cashier_response = self.post_receipt(items, user=self.cashier)
+        unassigned_response = self.post_receipt(
+            items,
+            branch=self.other_branch,
+        )
+
+        self.assertEqual(cashier_response.status_code, 403)
+        self.assertEqual(unassigned_response.status_code, 403)
+        self.assertFalse(StockReceipt.objects.exists())
+        self.assertFalse(InventoryBalance.objects.exists())
+
+    def test_receipt_is_atomic_when_a_product_unit_is_outside_business(self):
+        _, case_unit = self.create_product_units()
+        other_category = Category.objects.create(
+            business=self.other_business,
+            name='Other',
+        )
+        other_product = Product.objects.create(
+            business=self.other_business,
+            sku='OTHER-001',
+            name='Other',
+            category=other_category,
+            base_unit='pc',
+        )
+        other_unit = ProductUnit.objects.create(
+            business=self.other_business,
+            product=other_product,
+            name='pc',
+            factor=Decimal('1'),
+            is_base=True,
+        )
+
+        response = self.post_receipt([
+            {
+                'product_unit_id': str(case_unit.id),
+                'quantity': '2',
+                'unit_cost': '300',
+            },
+            {
+                'product_unit_id': str(other_unit.id),
+                'quantity': '1',
+                'unit_cost': '100',
+            },
+        ])
+
+        self.assertEqual(response.status_code, 409)
+        self.assertFalse(StockReceipt.objects.exists())
+        self.assertFalse(StockReceiptLine.objects.exists())
+        self.assertFalse(InventoryMovement.objects.exists())
+        self.assertFalse(InventoryBalance.objects.exists())

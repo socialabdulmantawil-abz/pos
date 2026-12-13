@@ -1,7 +1,7 @@
 # Project Status
 
-**Current phase:** Month 2: Checkout and sales (payment/discount/offline backend in progress)
-**Last updated:** 2026-12-06
+**Current phase:** Month 3: Receiving (stock receipt API implemented locally)
+**Last updated:** 2026-12-13
 
 ## Progress
 
@@ -26,12 +26,20 @@
   increase after each fully repaid on-time loan, without a cap.
 - Customer credit records, loan schedules, payment allocation, cross-branch
   repayments, idempotent API requests, and one-time 15% overdue reductions are
-  merged in PR #10. The credit migration is not applied to Neon.
+  merged in PR #10. The credit migration was applied to Neon production on
+  2026-12-06 after explicit approval.
 - Cash-only sale recording with line-item price snapshots and cash-change
   calculation is merged in PR #11.
 - Branch-level inventory and atomic stock deduction during sales were merged
   in PR #12. Stock starts at zero and sales that exceed available stock are
-  rejected. The inventory migration is not applied to Neon.
+  rejected. The inventory migrations were applied to Neon production on
+  2026-12-06 after explicit approval.
+- The stock-receiving API records supplier/reference and received unit-cost
+  snapshots, converts configured product units to base stock, and atomically
+  updates branch balances and movement history. Owners and assigned-branch
+  managers can create idempotent receipts. Receipt costs do not update catalog
+  unit costs; lot/expiry tracking remains deferred. The new migration has not
+  been applied to Neon.
 - BIR/VAT work is deferred until the store begins operating.
 - The remaining 250 source products will not be loaded for now.
 - Weighing-scale labels, delivery rules, and additional checkout rules are
@@ -48,9 +56,17 @@
   non-fiscal receipt data, signed offline catalogs, idempotent sale sync, and
   oversell review flags. All 87 Django tests, `npm run build`,
   `makemigrations --check --dry-run`, and `git diff --check` pass locally.
-  Commit `1d53d13` is pushed; PR creation is blocked because the active GitHub
-  token cannot create pull requests. Migrations have not been applied to Neon.
-  The lane UI, Dexie outbox, and printer integration remain unbuilt.
+  All Django migrations were tested on the Neon migration-test branch and
+  applied to production on 2026-12-06; existing business, branch, owner, 50
+  products, and 50 barcodes were verified afterward. Commit `1d53d13` is
+  pushed; PR creation is blocked because the active GitHub token cannot create
+  pull requests. The lane UI, Dexie outbox, and printer integration remain
+  unbuilt.
+- All 91 Django tests pass against in-memory SQLite; the inventory-specific
+  suite has 11 tests. Django checks and `makemigrations --check --dry-run`
+  pass. Production was inspected read-only: the catalog tables have 50
+  products, units, and unit costs, 50 barcodes, and 100 prices; inventory,
+  customers, and sales remain empty.
 
 ## Before coding
 
@@ -83,3 +99,10 @@
       validated, and merged in PR #12
 - [ ] Payment methods, discounts, receipts, and offline sync (owner decisions
       confirmed; backend implementation and validation in progress)
+
+## Month 3: inventory operations
+
+- [x] Branch stock-receiving backend API with atomic quantity conversion,
+      supplier/reference and cost snapshots, and idempotent requests
+- [ ] Apply the receiving migration to Neon only after explicit approval
+- [ ] Add stock transfers, counts, and expiry tracking

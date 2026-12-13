@@ -16,6 +16,7 @@ Status is Proposed or Approved. Only the owner approves.
 | 2026-12-06 | Load only the first 50 catalog products; do not load the remaining 250 now | Approved |
 | 2026-12-06 | Defer weighing-scale label and delivery confirmations until the store setup is ready | Approved |
 | 2026-12-06 | Defer additional checkout business rules until implementation starts | Approved |
+| 2026-12-13 | Stock receipts capture supplier, reference, and received unit cost; convert received product units to base stock and keep the cost as a receipt snapshot without changing catalog unit cost | Approved |
 | 2026-12-05 | One modular Django Ninja backend with PostgreSQL on Neon | Proposed |
 | 2026-12-05 | Next.js with Tauri for checkout lanes | Proposed |
 | 2026-12-05 | Dexie.js offline sales queue | Proposed |

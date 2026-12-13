@@ -1,17 +1,32 @@
 from decimal import Decimal
+from typing import TypedDict
 from uuid import UUID
 
 from django.db import transaction
 
 from accounts.models import User
-from catalog.models import Product
+from catalog.models import Product, ProductUnit
 from organizations.models import Branch, Business
 from sales.models import Sale, SaleLine
 
-from .models import InventoryBalance, InventoryMovement
+from .models import (
+    InventoryBalance,
+    InventoryMovement,
+    StockReceipt,
+    StockReceiptLine,
+)
 
 
 BASE_QUANTITY_PRECISION = Decimal('0.000001')
+COST_PRECISION = Decimal('0.0001')
+LINE_TOTAL_PRECISION = Decimal('0.0000001')
+MAX_INVENTORY_QUANTITY = Decimal('999999999999.999999')
+
+
+class StockReceiptItemData(TypedDict):
+    product_unit_id: UUID
+    quantity: Decimal
+    unit_cost: Decimal
 
 
 class InventoryRuleViolation(Exception):
@@ -24,6 +39,156 @@ class InsufficientStockError(Exception):
 
 class InventoryRequestConflict(Exception):
     pass
+
+
+@transaction.atomic
+def record_stock_receipt(
+    *,
+    business: Business,
+    branch: Branch,
+    created_by: User,
+    request_id: UUID,
+    request_fingerprint: str,
+    supplier_name: str,
+    supplier_reference: str,
+    items: list[StockReceiptItemData],
+) -> StockReceipt:
+    existing = StockReceipt.objects.filter(
+        business=business,
+        request_id=request_id,
+    ).first()
+    if existing is not None:
+        if existing.request_fingerprint != request_fingerprint:
+            raise InventoryRequestConflict(
+                'Request ID was already used for a different stock receipt'
+            )
+        return existing
+
+    product_unit_ids = [item['product_unit_id'] for item in items]
+    if len(set(product_unit_ids)) != len(product_unit_ids):
+        raise InventoryRuleViolation(
+            'A product unit can only appear once in a stock receipt'
+        )
+
+    product_units = {
+        product_unit.id: product_unit
+        for product_unit in ProductUnit.objects.filter(
+            business=business,
+            id__in=product_unit_ids,
+            product__business=business,
+        ).select_related('product')
+    }
+    if len(product_units) != len(product_unit_ids):
+        raise InventoryRuleViolation(
+            'One or more product units were not found in this business'
+        )
+
+    product_ids = {unit.product_id for unit in product_units.values()}
+    products = {
+        product.id: product
+        for product in Product.objects.select_for_update()
+        .filter(
+            business=business,
+            id__in=product_ids,
+        )
+        .order_by('id')
+    }
+    if len(products) != len(product_ids):
+        raise InventoryRuleViolation(
+            'One or more products were not found in this business'
+        )
+    if any(not product.is_active for product in products.values()):
+        raise InventoryRuleViolation('Cannot receive stock for an inactive product')
+
+    balances = {
+        balance.product_id: balance
+        for balance in InventoryBalance.objects.select_for_update()
+        .filter(
+            business=business,
+            branch=branch,
+            product_id__in=product_ids,
+        )
+        .order_by('product_id')
+    }
+    for product_id in sorted(product_ids):
+        if product_id not in balances:
+            product = products[product_id]
+            balance, _ = InventoryBalance.objects.get_or_create(
+                business=business,
+                branch=branch,
+                product=product,
+                defaults={'base_unit': product.base_unit},
+            )
+            balances[product_id] = InventoryBalance.objects.select_for_update().get(
+                id=balance.id
+            )
+
+    receipt = StockReceipt.objects.create(
+        business=business,
+        branch=branch,
+        supplier_name=supplier_name,
+        supplier_reference=supplier_reference,
+        request_id=request_id,
+        request_fingerprint=request_fingerprint,
+        created_by=created_by,
+    )
+    for line_number, item in enumerate(items, start=1):
+        product_unit = product_units[item['product_unit_id']]
+        product = products[product_unit.product_id]
+        balance = balances[product.id]
+        quantity = item['quantity']
+        received_unit_cost = item['unit_cost']
+        quantity_base = (quantity * product_unit.factor).quantize(
+            BASE_QUANTITY_PRECISION
+        )
+        base_unit_cost = (
+            received_unit_cost / product_unit.factor
+        ).quantize(COST_PRECISION)
+        line_total = (quantity * received_unit_cost).quantize(
+            LINE_TOTAL_PRECISION
+        )
+
+        if balance.base_unit != product.base_unit:
+            raise InventoryRuleViolation(
+                'Product base unit changed after inventory was initialized'
+            )
+        new_balance = balance.on_hand + quantity_base
+        if new_balance > MAX_INVENTORY_QUANTITY:
+            raise InventoryRuleViolation('Received quantity exceeds inventory limits')
+
+        receipt_line = StockReceiptLine.objects.create(
+            business=business,
+            receipt=receipt,
+            product=product,
+            product_unit=product_unit,
+            line_number=line_number,
+            sku=product.sku,
+            product_name=product.name,
+            unit_name=product_unit.name,
+            base_unit=product.base_unit,
+            unit_factor=product_unit.factor,
+            quantity=quantity,
+            quantity_base=quantity_base,
+            received_unit_cost=received_unit_cost,
+            base_unit_cost=base_unit_cost,
+            line_total=line_total,
+        )
+        balance.on_hand = new_balance
+        balance.save(update_fields=['on_hand', 'updated_at'])
+        InventoryMovement.objects.create(
+            business=business,
+            balance=balance,
+            branch=branch,
+            product=product,
+            movement_type=InventoryMovement.RECEIPT,
+            quantity_delta=quantity_base,
+            balance_after=new_balance,
+            base_unit=product.base_unit,
+            reason=f'Stock receipt {receipt.id}',
+            receipt_line=receipt_line,
+            created_by=created_by,
+        )
+    return receipt
 
 
 def _check_request_matches(
