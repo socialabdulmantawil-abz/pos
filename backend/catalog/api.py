@@ -47,6 +47,7 @@ class ProductInput(Schema):
 
 
 class ProductCatalogInput(ProductInput):
+    sku: str = Field(default='', max_length=100)
     barcode: str = ''
     cost: Decimal | None = Field(default=None, ge=0)
     retail_price: Decimal | None = Field(default=None, gt=0)
@@ -144,8 +145,13 @@ class BarcodeLookupOutput(Schema):
 
 class ProductListFilters(Schema):
     search: str = ''
+    barcode: str = ''
     limit: int = Field(default=100, ge=1, le=500)
     offset: int = Field(default=0, ge=0)
+
+
+class ProductSkuOutput(Schema):
+    sku: str
 
 
 class ImportProductRow(Schema):
@@ -203,6 +209,18 @@ def _unit_for_business(unit_id: UUID, business_id: UUID) -> ProductUnit:
         )
     except ProductUnit.DoesNotExist as exc:
         raise HttpError(404, 'Product unit not found') from exc
+
+
+def _next_product_sku(business_id: UUID) -> str:
+    highest = 0
+    for sku in Product.objects.filter(
+        business_id=business_id,
+        sku__istartswith='ITEM-',
+    ).values_list('sku', flat=True):
+        sequence = sku[5:]
+        if sequence.isdigit():
+            highest = max(highest, int(sequence))
+    return f'ITEM-{highest + 1:03d}'
 
 
 def _validate_product_choices(payload: ProductInput) -> None:
@@ -346,10 +364,20 @@ def list_products(request: HttpRequest, filters: Query[ProductListFilters]):
             | models.Q(name_fil__icontains=filters.search)
             | models.Q(units__barcodes__code__icontains=filters.search)
         ).distinct()
+    if filters.barcode:
+        products = products.filter(
+            units__barcodes__code__icontains=filters.barcode.strip()
+        ).distinct()
     page = list(
         products.order_by('sku')[filters.offset:filters.offset + filters.limit]
     )
     return _product_list_rows(request.user.business_id, page)
+
+
+@router.get('/products/next-sku', response=ProductSkuOutput, auth=django_auth)
+def next_product_sku(request: HttpRequest):
+    require_roles(request.user, *PRODUCT_EDITORS)
+    return {'sku': _next_product_sku(request.user.business_id)}
 
 
 def _save_product_catalog(request: HttpRequest, payload: ProductCatalogInput, product: Product | None = None):
@@ -361,7 +389,13 @@ def _save_product_catalog(request: HttpRequest, payload: ProductCatalogInput, pr
     if payload.case_retail_price is not None and not payload.case_name and product is None:
         raise HttpError(400, 'Add a case name and quantity for the case retail price')
 
-    payload.sku = payload.sku.strip().upper()
+    if product is None:
+        Product.objects.select_for_update().filter(
+            business_id=request.user.business_id,
+        ).order_by('-created_at', '-id').first()
+        payload.sku = _next_product_sku(request.user.business_id)
+    else:
+        payload.sku = payload.sku.strip().upper()
     payload.name = payload.name.strip().upper()
     payload.name_fil = payload.name_fil.strip().upper()
     payload.base_unit = payload.base_unit.strip().lower()

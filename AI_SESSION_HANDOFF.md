@@ -11,6 +11,10 @@ Add the newest entry at the top.
   atomic catalog API writes the product, base/case units, barcode, prices and
   cost versions in one transaction. Historical price and cost records are
   appended only when values change; product deactivation preserves history.
+  Barcode entry now runs exact and partial catalog lookups before allowing a
+  new product through; exact matches link to the existing product. SKU previews
+  come from the catalog's `ITEM-###` sequence, and the API assigns the next SKU
+  again during creation.
 - **Validation:** Django system/migration checks, TypeScript, ESLint, and
   `git diff --check` passed. No model migration is needed. Automated tests were
   not run.

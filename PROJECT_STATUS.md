@@ -14,7 +14,9 @@ migration applied)
 - Product catalog CRUD screens are implemented locally with guided add/edit,
   product details, duplicate, and deactivate/reactivate flows. Product core
   data, units, barcode, and effective-dated price/cost records save atomically
-  through the catalog API.
+  through the catalog API. New product entry checks barcodes against existing
+  catalog items before unlocking the remaining fields; SKUs are generated from
+  the highest existing `ITEM-###` sequence.
 
 - Login, logout, PIN change, lockout, expired-lock reset, and CSRF-protected
   session endpoints are implemented.

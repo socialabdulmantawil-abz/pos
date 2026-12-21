@@ -68,6 +68,13 @@
 .addressFieldHeader { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; }
 .addressCheck { display: inline-flex; align-items: center; gap: 7px; color: var(--muted-foreground); font-size: 12px; font-weight: 600; cursor: pointer; }
 .addressCheck input { flex: 0 0 16px; width: 16px; height: 16px; margin: 0; padding: 0; accent-color: var(--deep-teal); }
+.barcodeClear { color: #397b56; font-size: 12px; }
+.barcodeError { color: var(--muted-coral); font-size: 12px; }
+.barcodeMatches { display: flex; flex-direction: column; gap: 6px; padding: 9px 11px; border: 1px solid var(--border-color); border-radius: 9px; background: var(--background); }
+.barcodeMatches > strong { color: var(--foreground); font-size: 12px; }
+.barcodeMatches a { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding: 5px 0; color: var(--deep-teal); font-size: 12px; text-decoration: none; }
+.barcodeMatches a + a { border-top: 1px solid var(--border-color); }
+.barcodeMatches a small { color: var(--muted-foreground); }
 .requiredMark { color: var(--muted-foreground); font-size: 11px; font-weight: 600; margin-left: 5px; }
 .checkRow { display: flex; align-items: center; gap: 9px; min-height: 28px; color: var(--foreground); font-size: 13px; line-height: 1.35; }
 .privacy { padding: 11px 13px; border-left: 4px solid var(--deep-teal); border-radius: 8px; background: color-mix(in srgb, var(--deep-teal) 6%, var(--surface)); line-height: 1.4; }

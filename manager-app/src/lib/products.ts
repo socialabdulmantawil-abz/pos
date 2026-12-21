@@ -24,6 +24,7 @@ export type ProductCatalogRow = ProductCatalogInput & {
   id: string;
   category: string;
 };
+export type ProductBarcodeMatch = { product_id: string; product_sku: string; product_name: string; unit_name: string };
 
 type ApiError = { detail?: unknown };
 
@@ -60,6 +61,30 @@ export async function listProductCatalog(): Promise<ProductCatalogRow[]> {
   if (response.status === 401) redirectToLogin();
   if (!response.ok) throw new Error(await responseError(response));
   return response.json() as Promise<ProductCatalogRow[]>;
+}
+
+export async function searchProductCatalogByBarcode(barcode: string): Promise<ProductCatalogRow[]> {
+  const query = new URLSearchParams({ barcode, offset: "0", limit: "20" });
+  const response = await fetch(`/api/v1/products?${query.toString()}`, { credentials: "include", cache: "no-store" });
+  if (response.status === 401) redirectToLogin();
+  if (!response.ok) throw new Error(await responseError(response));
+  return response.json() as Promise<ProductCatalogRow[]>;
+}
+
+export async function lookupProductBarcode(barcode: string): Promise<ProductBarcodeMatch | null> {
+  const response = await fetch(`/api/v1/barcodes/${encodeURIComponent(barcode)}`, { credentials: "include", cache: "no-store" });
+  if (response.status === 401) redirectToLogin();
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(await responseError(response));
+  return response.json() as Promise<ProductBarcodeMatch>;
+}
+
+export async function getNextProductSku(): Promise<string> {
+  const response = await fetch("/api/v1/products/next-sku", { credentials: "include", cache: "no-store" });
+  if (response.status === 401) redirectToLogin();
+  if (!response.ok) throw new Error(await responseError(response));
+  const result = await response.json() as { sku: string };
+  return result.sku;
 }
 
 export async function saveProductCatalog(input: ProductCatalogInput, productId?: string): Promise<ProductCatalogRow> {
