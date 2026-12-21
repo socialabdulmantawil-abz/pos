@@ -121,7 +121,7 @@
 }
 
 .table tbody tr:hover .stickyCell {
-  background: color-mix(in srgb, var(--deep-teal) 11%, var(--surface));
+  background: #e0f2fe;
 }
 
 .headerControls {
@@ -248,7 +248,7 @@
 }
 
 .table tbody tr:hover {
-  background: color-mix(in srgb, var(--deep-teal) 11%, var(--surface));
+  background: #e0f2fe;
 }
 
 .table tbody tr:last-child td {

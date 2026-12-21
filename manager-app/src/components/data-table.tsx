@@ -122,7 +122,7 @@ export function DataTable<T>({
   const [sort, setSort] = useState<{ key: string; direction: "asc" | "desc" } | null>(null);
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [openFilter, setOpenFilter] = useState<string | null>(null);
-  const [openActions, setOpenActions] = useState<{ key: string; top: number; right: number } | null>(null);
+  const [openActions, setOpenActions] = useState<{ key: string; top: number; left: number } | null>(null);
   const stickyOffsets = useMemo(() => {
     return columns.reduce<{ offset: number; values: Record<string, number> }>((result, column) => ({
       offset: result.offset + (column.sticky ? column.width ?? 180 : 0),
@@ -152,6 +152,19 @@ export function DataTable<T>({
   const changeFilter = (key: string, value: string) => {
     setFilters((current) => ({ ...current, [key]: value }));
     setPage(1);
+  };
+  const showRowActions = (key: string, x: number, y: number) => {
+    if (!actions) return;
+    const row = pageRows.find((item) => rowKey(item) === key);
+    if (!row) return;
+    const estimatedHeight = actions(row).length * 40 + 18;
+    const menuWidth = 220;
+    const belowTop = y + 8;
+    setOpenActions({
+      key,
+      top: window.innerHeight - belowTop < estimatedHeight ? Math.max(8, y - estimatedHeight - 8) : belowTop,
+      left: Math.min(Math.max(8, x), Math.max(8, window.innerWidth - menuWidth - 8)),
+    });
   };
 
   return (
@@ -195,16 +208,27 @@ export function DataTable<T>({
                   </span>
                 </th>
               ))}
-              {actions && (
-                <th className={`${styles.actionsHeader} ${styles.alignRight}`}>
-                  Actions
-                </th>
-              )}
             </tr>
           </thead>
           <tbody>
             {pageRows.map((row) => (
-              <tr key={rowKey(row)}>
+              <tr
+                aria-expanded={openActions?.key === rowKey(row)}
+                aria-haspopup={actions ? "menu" : undefined}
+                key={rowKey(row)}
+                onContextMenu={(event) => {
+                  if (!actions) return;
+                  event.preventDefault();
+                  showRowActions(rowKey(row), event.clientX, event.clientY);
+                }}
+                onKeyDown={(event) => {
+                  if (!actions || (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10"))) return;
+                  event.preventDefault();
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  showRowActions(rowKey(row), rect.left + 12, rect.top + 12);
+                }}
+                tabIndex={actions ? 0 : undefined}
+              >
                 {columns.map((column) => (
                   <td
                     className={
@@ -216,39 +240,9 @@ export function DataTable<T>({
                     {column.render(row)}
                   </td>
                 ))}
-                {actions && (
-                  <td className={`${styles.actionsCell} ${styles.alignRight}`}>
-                    <div className={styles.actionCellContent}>
-                      <button
-                        aria-controls={`action-menu-${rowKey(row)}`}
-                        aria-expanded={openActions?.key === rowKey(row)}
-                        aria-label={`${openActions?.key === rowKey(row) ? "Hide" : "Show"} actions for ${rowKey(row)}`}
-                        className={styles.actionButton}
-                        onClick={(event) => {
-                          if (openActions?.key === rowKey(row)) {
-                            setOpenActions(null);
-                            return;
-                          }
-                          const rect = event.currentTarget.getBoundingClientRect();
-                          const estimatedHeight = actions(row).length * 40 + 18;
-                          const belowTop = rect.bottom + 8;
-                          setOpenActions({
-                            key: rowKey(row),
-                            top: window.innerHeight - belowTop < estimatedHeight ? Math.max(8, rect.top - estimatedHeight - 8) : belowTop,
-                            right: Math.max(8, window.innerWidth - rect.right),
-                          });
-                        }}
-                        title={openActions?.key === rowKey(row) ? "Hide actions" : "Show actions"}
-                        type="button"
-                      >
-                        <ActionGlyph name="more" />
-                      </button>
-                    </div>
-                  </td>
-                )}
               </tr>
             ))}
-            {pageRows.length === 0 && <tr><td className={styles.emptyState} colSpan={columns.length + (actions ? 1 : 0)}>No matching records.</td></tr>}
+            {pageRows.length === 0 && <tr><td className={styles.emptyState} colSpan={columns.length}>No matching records.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -256,7 +250,7 @@ export function DataTable<T>({
       {openActions && actionRow && createPortal(
         <>
           <button aria-label="Close actions menu" className={styles.actionMenuBackdrop} onClick={() => setOpenActions(null)} tabIndex={-1} type="button" />
-          <div className={styles.actionGroup} id={`action-menu-${openActions.key}`} role="group" aria-label={`Actions for ${openActions.key}`} style={{ top: openActions.top, right: openActions.right }}>
+          <div className={styles.actionGroup} id={`action-menu-${openActions.key}`} role="group" aria-label={`Actions for ${openActions.key}`} style={{ top: openActions.top, left: openActions.left }}>
             {actions?.(actionRow).map((action) => (
               <button
                 aria-label={action.label}
