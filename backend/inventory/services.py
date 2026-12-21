@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 from typing import TypedDict
 from uuid import UUID
@@ -15,8 +16,11 @@ from .models import (
     InventoryMovement,
     StockCount,
     StockCountLine,
+    StockBatch,
     StockReceipt,
     StockReceiptLine,
+    StockTransfer,
+    StockTransferLine,
 )
 
 
@@ -30,11 +34,18 @@ class StockReceiptItemData(TypedDict):
     product_unit_id: UUID
     quantity: Decimal
     unit_cost: Decimal
+    expiration_date: date | None
 
 
 class StockCountItemData(TypedDict):
     product_id: UUID
     counted_quantity: Decimal
+
+
+class StockTransferItemData(TypedDict):
+    product_id: UUID
+    quantity_base: Decimal
+    expiration_date: date | None
 
 
 class InventoryRuleViolation(Exception):
@@ -47,6 +58,183 @@ class InsufficientStockError(Exception):
 
 class InventoryRequestConflict(Exception):
     pass
+
+
+def _stock_batch_key(expiration_date: date | None) -> str:
+    if expiration_date is None:
+        return 'no-expiry'
+    return f'expiry:{expiration_date.isoformat()}'
+
+
+def _stock_batch_for_update(
+    *,
+    business: Business,
+    branch: Branch,
+    product: Product,
+    expiration_date: date | None,
+) -> StockBatch:
+    batch_key = _stock_batch_key(expiration_date)
+    batch, _ = StockBatch.objects.get_or_create(
+        business=business,
+        branch=branch,
+        product=product,
+        batch_key=batch_key,
+        defaults={
+            'expiration_date': expiration_date,
+            'base_unit': product.base_unit,
+            'on_hand': Decimal('0.000000'),
+        },
+    )
+    batch = StockBatch.objects.select_for_update().get(id=batch.id)
+    if batch.base_unit != product.base_unit:
+        raise InventoryRuleViolation(
+            'Product base unit changed after inventory was initialized'
+        )
+    return batch
+
+
+def _stock_batches_for_update(
+    *,
+    business: Business,
+    branch: Branch,
+    product: Product,
+) -> list[StockBatch]:
+    batches = list(
+        StockBatch.objects.select_for_update()
+        .filter(
+            business=business,
+            branch=branch,
+            product=product,
+        )
+        .order_by('expiration_date', 'id')
+    )
+    batches.sort(
+        key=lambda batch: (
+            batch.expiration_date is None,
+            batch.expiration_date or date.max,
+        )
+    )
+    return batches
+
+
+def _apply_batch_delta(
+    *,
+    business: Business,
+    branch: Branch,
+    product: Product,
+    quantity_delta: Decimal,
+    expiration_date: date | None = None,
+    allow_negative: bool = False,
+) -> None:
+    if quantity_delta > 0:
+        batch = _stock_batch_for_update(
+            business=business,
+            branch=branch,
+            product=product,
+            expiration_date=expiration_date,
+        )
+        batch.on_hand += quantity_delta
+        batch.save(update_fields=['on_hand', 'updated_at'])
+        return
+
+    if quantity_delta == 0:
+        return
+
+    remaining = -quantity_delta
+    if expiration_date is not None:
+        batch = _stock_batch_for_update(
+            business=business,
+            branch=branch,
+            product=product,
+            expiration_date=expiration_date,
+        )
+        if batch.on_hand < remaining and not allow_negative:
+            raise InsufficientStockError(
+                f'Insufficient stock for expiration date {expiration_date}'
+            )
+        batch.on_hand -= remaining
+        batch.save(update_fields=['on_hand', 'updated_at'])
+        return
+
+    batches = _stock_batches_for_update(
+        business=business,
+        branch=branch,
+        product=product,
+    )
+    for batch in batches:
+        if remaining == 0:
+            break
+        take = min(batch.on_hand, remaining)
+        if take <= 0:
+            continue
+        batch.on_hand -= take
+        remaining -= take
+        batch.save(update_fields=['on_hand', 'updated_at'])
+
+    if remaining > 0:
+        if not allow_negative:
+            raise InsufficientStockError(
+                f'Insufficient stock for {product.sku}'
+            )
+        batch = _stock_batch_for_update(
+            business=business,
+            branch=branch,
+            product=product,
+            expiration_date=None,
+        )
+        batch.on_hand -= remaining
+        batch.save(update_fields=['on_hand', 'updated_at'])
+
+
+def _set_batches_quantity(
+    *,
+    business: Business,
+    branch: Branch,
+    product: Product,
+    target_quantity: Decimal,
+) -> None:
+    batches = _stock_batches_for_update(
+        business=business,
+        branch=branch,
+        product=product,
+    )
+    if not batches:
+        batches = [
+            _stock_batch_for_update(
+                business=business,
+                branch=branch,
+                product=product,
+                expiration_date=None,
+            )
+        ]
+
+    remaining = target_quantity
+    for batch in batches:
+        assigned = min(batch.on_hand, remaining)
+        if assigned < 0:
+            assigned = Decimal('0.000000')
+        batch.on_hand = assigned
+        remaining -= assigned
+        batch.save(update_fields=['on_hand', 'updated_at'])
+
+    if remaining > 0:
+        no_expiry = next(
+            (
+                batch
+                for batch in batches
+                if batch.expiration_date is None
+            ),
+            None,
+        )
+        if no_expiry is None:
+            no_expiry = _stock_batch_for_update(
+                business=business,
+                branch=branch,
+                product=product,
+                expiration_date=None,
+            )
+        no_expiry.on_hand += remaining
+        no_expiry.save(update_fields=['on_hand', 'updated_at'])
 
 
 @transaction.atomic
@@ -180,9 +368,17 @@ def record_stock_receipt(
             received_unit_cost=received_unit_cost,
             base_unit_cost=base_unit_cost,
             line_total=line_total,
+            expiration_date=item['expiration_date'],
         )
         balance.on_hand = new_balance
         balance.save(update_fields=['on_hand', 'updated_at'])
+        _apply_batch_delta(
+            business=business,
+            branch=branch,
+            product=product,
+            quantity_delta=quantity_base,
+            expiration_date=item['expiration_date'],
+        )
         InventoryMovement.objects.create(
             business=business,
             balance=balance,
@@ -393,6 +589,12 @@ def post_stock_count(
         if movement_type == InventoryMovement.OPENING or variance != 0:
             balance.on_hand = counted_quantity
             balance.save(update_fields=['on_hand', 'updated_at'])
+            _set_batches_quantity(
+                business=business,
+                branch=count.branch,
+                product=product,
+                target_quantity=counted_quantity,
+            )
             InventoryMovement.objects.create(
                 business=business,
                 balance=balance,
@@ -534,6 +736,12 @@ def record_manual_movement(
 
     balance.on_hand = new_balance
     balance.save(update_fields=['on_hand', 'updated_at'])
+    _apply_batch_delta(
+        business=business,
+        branch=branch,
+        product=product,
+        quantity_delta=quantity_delta,
+    )
     return InventoryMovement.objects.create(
         business=business,
         balance=balance,
@@ -547,6 +755,214 @@ def record_manual_movement(
         request_id=request_id,
         created_by=created_by,
     )
+
+
+@transaction.atomic
+def record_stock_transfer(
+    *,
+    business: Business,
+    source_branch: Branch,
+    destination_branch: Branch,
+    created_by: User,
+    request_id: UUID,
+    request_fingerprint: str,
+    items: list[StockTransferItemData],
+) -> StockTransfer:
+    existing = StockTransfer.objects.filter(
+        business=business,
+        request_id=request_id,
+    ).first()
+    if existing is not None:
+        if existing.request_fingerprint != request_fingerprint:
+            raise InventoryRequestConflict(
+                'Request ID was already used for a different stock transfer'
+            )
+        return existing
+
+    if source_branch.id == destination_branch.id:
+        raise InventoryRuleViolation(
+            'Source and destination branches must be different'
+        )
+    if (
+        source_branch.business_id != business.id
+        or destination_branch.business_id != business.id
+    ):
+        raise InventoryRuleViolation(
+            'Transfer branches must belong to this business'
+        )
+
+    item_keys = [
+        (
+            item['product_id'],
+            _stock_batch_key(item['expiration_date']),
+        )
+        for item in items
+    ]
+    if len(set(item_keys)) != len(item_keys):
+        raise InventoryRuleViolation(
+            'A product and expiration date can only appear once in a stock transfer'
+        )
+
+    product_ids = {item['product_id'] for item in items}
+    products = {
+        product.id: product
+        for product in Product.objects.select_for_update()
+        .filter(
+            business=business,
+            id__in=product_ids,
+            is_active=True,
+        )
+        .order_by('id')
+    }
+    if len(products) != len(product_ids):
+        raise InventoryRuleViolation(
+            'One or more products are not active in this business'
+        )
+
+    source_balances = {
+        balance.product_id: balance
+        for balance in InventoryBalance.objects.select_for_update()
+        .filter(
+            business=business,
+            branch=source_branch,
+            product_id__in=product_ids,
+        )
+        .order_by('product_id')
+    }
+    destination_balances = {
+        balance.product_id: balance
+        for balance in InventoryBalance.objects.select_for_update()
+        .filter(
+            business=business,
+            branch=destination_branch,
+            product_id__in=product_ids,
+        )
+        .order_by('product_id')
+    }
+    for product_id in sorted(product_ids):
+        if product_id not in destination_balances:
+            product = products[product_id]
+            balance, _ = InventoryBalance.objects.get_or_create(
+                business=business,
+                branch=destination_branch,
+                product=product,
+                defaults={'base_unit': product.base_unit},
+            )
+            destination_balances[product_id] = (
+                InventoryBalance.objects.select_for_update().get(id=balance.id)
+            )
+
+    transfer = StockTransfer.objects.create(
+        business=business,
+        source_branch=source_branch,
+        destination_branch=destination_branch,
+        request_id=request_id,
+        request_fingerprint=request_fingerprint,
+        created_by=created_by,
+    )
+
+    for line_number, item in enumerate(items, start=1):
+        product = products[item['product_id']]
+        quantity_base = item['quantity_base'].quantize(BASE_QUANTITY_PRECISION)
+        expiration_date = item['expiration_date']
+        batch_key = _stock_batch_key(expiration_date)
+
+        source_balance = source_balances.get(product.id)
+        if source_balance is None:
+            raise InsufficientStockError(
+                f'Insufficient stock for {product.sku}'
+            )
+        destination_balance = destination_balances[product.id]
+        if (
+            source_balance.base_unit != product.base_unit
+            or destination_balance.base_unit != product.base_unit
+        ):
+            raise InventoryRuleViolation(
+                'Product base unit changed after inventory was initialized'
+            )
+
+        source_batch = (
+            StockBatch.objects.select_for_update()
+            .filter(
+                business=business,
+                branch=source_branch,
+                product=product,
+                batch_key=batch_key,
+            )
+            .first()
+        )
+        if source_batch is None or source_batch.on_hand < quantity_base:
+            raise InsufficientStockError(
+                f'Insufficient stock for {product.sku}'
+            )
+        destination_batch = _stock_batch_for_update(
+            business=business,
+            branch=destination_branch,
+            product=product,
+            expiration_date=expiration_date,
+        )
+
+        source_new_balance = source_balance.on_hand - quantity_base
+        destination_new_balance = destination_balance.on_hand + quantity_base
+        if source_new_balance < 0:
+            raise InsufficientStockError(
+                f'Insufficient stock for {product.sku}'
+            )
+        if destination_new_balance > MAX_INVENTORY_QUANTITY:
+            raise InventoryRuleViolation(
+                'Destination quantity exceeds inventory limits'
+            )
+
+        source_balance.on_hand = source_new_balance
+        source_balance.save(update_fields=['on_hand', 'updated_at'])
+        destination_balance.on_hand = destination_new_balance
+        destination_balance.save(update_fields=['on_hand', 'updated_at'])
+        source_batch.on_hand -= quantity_base
+        source_batch.save(update_fields=['on_hand', 'updated_at'])
+        destination_batch.on_hand += quantity_base
+        destination_batch.save(update_fields=['on_hand', 'updated_at'])
+
+        transfer_line = StockTransferLine.objects.create(
+            business=business,
+            transfer=transfer,
+            product=product,
+            line_number=line_number,
+            sku=product.sku,
+            product_name=product.name,
+            base_unit=product.base_unit,
+            quantity_base=quantity_base,
+            expiration_date=expiration_date,
+            batch_key=batch_key,
+        )
+        InventoryMovement.objects.create(
+            business=business,
+            balance=source_balance,
+            branch=source_branch,
+            product=product,
+            movement_type=InventoryMovement.TRANSFER,
+            quantity_delta=-quantity_base,
+            balance_after=source_new_balance,
+            base_unit=product.base_unit,
+            reason=f'Stock transfer {transfer.id}',
+            request_id=request_id,
+            transfer_line=transfer_line,
+            created_by=created_by,
+        )
+        InventoryMovement.objects.create(
+            business=business,
+            balance=destination_balance,
+            branch=destination_branch,
+            product=product,
+            movement_type=InventoryMovement.TRANSFER,
+            quantity_delta=quantity_base,
+            balance_after=destination_new_balance,
+            base_unit=product.base_unit,
+            reason=f'Stock transfer {transfer.id}',
+            transfer_line=transfer_line,
+            created_by=created_by,
+        )
+
+    return transfer
 
 
 @transaction.atomic
@@ -624,6 +1040,13 @@ def deduct_sale_stock(sale: Sale, *, allow_negative: bool = False) -> bool:
         balance = balances[product.id]
         quantity = quantity_by_line[line.id]
         balance.on_hand -= quantity
+        _apply_batch_delta(
+            business=sale.business,
+            branch=sale.branch,
+            product=product,
+            quantity_delta=-quantity,
+            allow_negative=allow_negative,
+        )
         InventoryMovement.objects.create(
             business=sale.business,
             balance=balance,

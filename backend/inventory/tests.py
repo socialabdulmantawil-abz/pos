@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 from uuid import uuid4
 
@@ -11,8 +12,11 @@ from inventory.models import (
     InventoryMovement,
     StockCount,
     StockCountLine,
+    StockBatch,
     StockReceipt,
     StockReceiptLine,
+    StockTransfer,
+    StockTransferLine,
 )
 from organizations.models import Branch, Business
 
@@ -148,6 +152,31 @@ class InventoryAPITests(TestCase):
                 'branch_id': str((branch or self.branch).id),
                 'supplier_name': supplier_name,
                 'supplier_reference': supplier_reference,
+                'items': items,
+                'request_id': str(request_id or uuid4()),
+            },
+            content_type='application/json',
+        )
+
+    def post_transfer(
+        self,
+        items,
+        *,
+        request_id=None,
+        source_branch=None,
+        destination_branch=None,
+        user=None,
+    ):
+        self.client.force_login(user or self.manager)
+        return self.client.post(
+            '/api/v1/inventory/transfers',
+            data={
+                'source_branch_id': str(
+                    (source_branch or self.branch).id
+                ),
+                'destination_branch_id': str(
+                    (destination_branch or self.other_branch).id
+                ),
                 'items': items,
                 'request_id': str(request_id or uuid4()),
             },
@@ -476,6 +505,195 @@ class InventoryAPITests(TestCase):
         self.assertFalse(StockReceiptLine.objects.exists())
         self.assertFalse(InventoryMovement.objects.exists())
         self.assertFalse(InventoryBalance.objects.exists())
+
+    def test_transfer_preserves_manufacturer_expiration_date_and_is_idempotent(
+        self,
+    ):
+        _, case_unit = self.create_product_units()
+        expiration_date = date(2030, 12, 31)
+        receipt = self.post_receipt([
+            {
+                'product_unit_id': str(case_unit.id),
+                'quantity': '2',
+                'unit_cost': '300',
+                'expiration_date': expiration_date.isoformat(),
+            },
+        ])
+        self.assertEqual(receipt.status_code, 200, receipt.content)
+        self.assertEqual(
+            receipt.json()['items'][0]['expiration_date'],
+            expiration_date.isoformat(),
+        )
+
+        UserBranch.objects.create(
+            business=self.business,
+            user=self.manager,
+            branch=self.other_branch,
+        )
+        request_id = uuid4()
+        items = [{
+            'product_id': str(self.product.id),
+            'quantity_base': '10',
+            'expiration_date': expiration_date.isoformat(),
+        }]
+        first = self.post_transfer(items, request_id=request_id)
+        retry = self.post_transfer(items, request_id=request_id)
+        conflict = self.post_transfer(
+            [{
+                'product_id': str(self.product.id),
+                'quantity_base': '11',
+                'expiration_date': expiration_date.isoformat(),
+            }],
+            request_id=request_id,
+        )
+
+        self.assertEqual(first.status_code, 200, first.content)
+        self.assertEqual(retry.status_code, 200, retry.content)
+        self.assertEqual(first.json()['id'], retry.json()['id'])
+        self.assertEqual(conflict.status_code, 409)
+        self.assertEqual(first.json()['items'][0]['expiration_date'], '2030-12-31')
+        self.assertEqual(
+            first.json()['items'][0]['quantity_base'],
+            '10.000000',
+        )
+        self.assertEqual(StockTransfer.objects.count(), 1)
+        self.assertEqual(StockTransferLine.objects.count(), 1)
+        self.assertEqual(
+            InventoryBalance.objects.get(
+                branch=self.branch,
+                product=self.product,
+            ).on_hand,
+            Decimal('14.000000'),
+        )
+        self.assertEqual(
+            InventoryBalance.objects.get(
+                branch=self.other_branch,
+                product=self.product,
+            ).on_hand,
+            Decimal('10.000000'),
+        )
+        source_batch = StockBatch.objects.get(
+            branch=self.branch,
+            product=self.product,
+            expiration_date=expiration_date,
+        )
+        destination_batch = StockBatch.objects.get(
+            branch=self.other_branch,
+            product=self.product,
+            expiration_date=expiration_date,
+        )
+        self.assertEqual(source_batch.on_hand, Decimal('14.000000'))
+        self.assertEqual(destination_batch.on_hand, Decimal('10.000000'))
+        self.assertEqual(
+            InventoryMovement.objects.filter(
+                movement_type=InventoryMovement.TRANSFER,
+            ).count(),
+            2,
+        )
+
+        list_response = self.client.get(
+            f'/api/v1/inventory/transfers?branch_id={self.branch.id}'
+        )
+        detail_response = self.client.get(
+            f'/api/v1/inventory/transfers/{first.json()["id"]}'
+        )
+        self.assertEqual(list_response.status_code, 200)
+        self.assertEqual(len(list_response.json()), 1)
+        self.assertEqual(detail_response.status_code, 200)
+        self.assertEqual(
+            detail_response.json()['items'][0]['expiration_date'],
+            '2030-12-31',
+        )
+
+    def test_transfer_permissions_require_assigned_branches_and_allowed_roles(
+        self,
+    ):
+        _, case_unit = self.create_product_units()
+        self.post_receipt([
+            {
+                'product_unit_id': str(case_unit.id),
+                'quantity': '1',
+                'unit_cost': '300',
+            },
+        ])
+        items = [{
+            'product_id': str(self.product.id),
+            'quantity_base': '5',
+            'expiration_date': None,
+        }]
+
+        cashier_response = self.post_transfer(
+            items,
+            user=self.cashier,
+        )
+        unassigned_response = self.post_transfer(items)
+        self.assertEqual(cashier_response.status_code, 403)
+        self.assertEqual(unassigned_response.status_code, 403)
+        self.assertFalse(StockTransfer.objects.exists())
+
+        UserBranch.objects.create(
+            business=self.business,
+            user=self.manager,
+            branch=self.other_branch,
+        )
+        manager_response = self.post_transfer(items)
+        self.assertEqual(manager_response.status_code, 200, manager_response.content)
+
+        UserBranch.objects.create(
+            business=self.business,
+            user=self.stock_clerk,
+            branch=self.other_branch,
+        )
+        stock_clerk_response = self.post_transfer(
+            items,
+            user=self.stock_clerk,
+        )
+        self.assertEqual(
+            stock_clerk_response.status_code,
+            200,
+            stock_clerk_response.content,
+        )
+
+    def test_transfer_rejects_insufficient_expiration_batch(self):
+        _, case_unit = self.create_product_units()
+        expiration_date = date(2030, 12, 31)
+        self.post_receipt([
+            {
+                'product_unit_id': str(case_unit.id),
+                'quantity': '1',
+                'unit_cost': '300',
+                'expiration_date': expiration_date.isoformat(),
+            },
+        ])
+        UserBranch.objects.create(
+            business=self.business,
+            user=self.manager,
+            branch=self.other_branch,
+        )
+
+        response = self.post_transfer([
+            {
+                'product_id': str(self.product.id),
+                'quantity_base': '13',
+                'expiration_date': expiration_date.isoformat(),
+            },
+        ])
+
+        self.assertEqual(response.status_code, 409)
+        self.assertFalse(StockTransfer.objects.exists())
+        self.assertEqual(
+            InventoryBalance.objects.get(
+                branch=self.branch,
+                product=self.product,
+            ).on_hand,
+            Decimal('12.000000'),
+        )
+        self.assertFalse(
+            InventoryBalance.objects.filter(
+                branch=self.other_branch,
+                product=self.product,
+            ).exists()
+        )
 
     def create_stock_count(
         self,

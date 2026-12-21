@@ -1,12 +1,12 @@
 import hashlib
 import json
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
 from django.db import IntegrityError
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.http import HttpRequest
 from ninja import Query, Router, Schema
 from ninja.errors import HttpError
@@ -25,6 +25,8 @@ from .models import (
     StockCount,
     StockCountLine,
     StockReceipt,
+    StockTransfer,
+    StockTransferLine,
 )
 from .services import (
     InsufficientStockError,
@@ -32,10 +34,12 @@ from .services import (
     InventoryRuleViolation,
     StockCountItemData,
     StockReceiptItemData,
+    StockTransferItemData,
     create_stock_count_draft,
     post_stock_count as post_stock_count_service,
     record_manual_movement,
     record_stock_receipt,
+    record_stock_transfer,
     update_stock_count_lines,
 )
 
@@ -49,6 +53,11 @@ INVENTORY_VIEWERS = (
     User.ROLE_STOCK_CLERK,
 )
 STOCK_COUNT_RECORDERS = (
+    User.ROLE_OWNER,
+    User.ROLE_MANAGER,
+    User.ROLE_STOCK_CLERK,
+)
+STOCK_TRANSFER_RECORDERS = (
     User.ROLE_OWNER,
     User.ROLE_MANAGER,
     User.ROLE_STOCK_CLERK,
@@ -82,6 +91,10 @@ class StockReceiptItemInput(Schema):
         decimal_places=4,
         description='Cost per selected product unit, in the business currency.',
     )
+    expiration_date: date | None = Field(
+        default=None,
+        description='Original expiration date printed by the manufacturer.',
+    )
 
 
 class StockReceiptInput(Schema):
@@ -103,6 +116,7 @@ class InventoryMovementOutput(Schema):
     reason: str
     request_id: UUID | None
     sale_line_id: UUID | None
+    transfer_line_id: UUID | None
     created_by_id: UUID
     created_at: datetime
 
@@ -121,6 +135,7 @@ class StockReceiptItemOutput(Schema):
     unit_cost: Decimal
     base_unit_cost: Decimal
     line_total: Decimal
+    expiration_date: date | None
 
 
 class StockReceiptOutput(Schema):
@@ -178,6 +193,48 @@ class StockCountOutput(Schema):
     items: list[StockCountItemOutput]
 
 
+class StockTransferItemInput(Schema):
+    product_id: UUID
+    quantity_base: Decimal = Field(
+        gt=0,
+        max_digits=18,
+        decimal_places=6,
+    )
+    expiration_date: date | None = Field(
+        default=None,
+        description='Original expiration date printed by the manufacturer.',
+    )
+
+
+class StockTransferInput(Schema):
+    source_branch_id: UUID
+    destination_branch_id: UUID
+    items: list[StockTransferItemInput] = Field(min_length=1, max_length=100)
+    request_id: UUID
+
+
+class StockTransferItemOutput(Schema):
+    line_number: int
+    product_id: UUID
+    sku: str
+    product_name: str
+    base_unit: str
+    quantity_base: Decimal
+    expiration_date: date | None
+    source_movement_id: UUID
+    destination_movement_id: UUID
+
+
+class StockTransferOutput(Schema):
+    id: UUID
+    source_branch_id: UUID
+    destination_branch_id: UUID
+    request_id: UUID
+    created_by_id: UUID
+    created_at: datetime
+    items: list[StockTransferItemOutput]
+
+
 def _branch_for_user(request: HttpRequest, branch_id: UUID) -> Branch:
     try:
         branch = Branch.objects.get(
@@ -209,6 +266,7 @@ def _movement_output(movement: InventoryMovement) -> dict:
         'reason': movement.reason,
         'request_id': movement.request_id,
         'sale_line_id': movement.sale_line_id,
+        'transfer_line_id': movement.transfer_line_id,
         'created_by_id': movement.created_by_id,
         'created_at': movement.created_at,
     }
@@ -230,6 +288,11 @@ def _receipt_fingerprint(
                 'product_unit_id': str(item.product_unit_id),
                 'quantity': format(item.quantity.normalize(), 'f'),
                 'unit_cost': format(item.unit_cost.normalize(), 'f'),
+                'expiration_date': (
+                    item.expiration_date.isoformat()
+                    if item.expiration_date is not None
+                    else None
+                ),
             }
             for item in items
         ],
@@ -263,6 +326,7 @@ def _receipt_output(receipt: StockReceipt) -> dict:
                 'unit_cost': line.received_unit_cost,
                 'base_unit_cost': line.base_unit_cost,
                 'line_total': line.line_total,
+                'expiration_date': line.expiration_date,
             }
             for line in receipt.items.order_by('line_number')
         ],
@@ -343,6 +407,88 @@ def _stock_count_output(count: StockCount) -> dict:
     }
 
 
+def _stock_transfer_fingerprint(
+    *,
+    source_branch_id: UUID,
+    destination_branch_id: UUID,
+    items: list[StockTransferItemInput],
+) -> str:
+    payload = {
+        'source_branch_id': str(source_branch_id),
+        'destination_branch_id': str(destination_branch_id),
+        'items': [
+            {
+                'product_id': str(item.product_id),
+                'quantity_base': format(item.quantity_base.normalize(), 'f'),
+                'expiration_date': (
+                    item.expiration_date.isoformat()
+                    if item.expiration_date is not None
+                    else None
+                ),
+            }
+            for item in items
+        ],
+    }
+    return hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(',', ':')).encode()
+    ).hexdigest()
+
+
+def _stock_transfer_output(transfer: StockTransfer) -> dict:
+    items = []
+    for line in transfer.items.all():
+        movements = sorted(
+            line.inventory_movements.all(),
+            key=lambda movement: movement.quantity_delta,
+        )
+        source_movement = movements[0]
+        destination_movement = movements[-1]
+        items.append({
+            'line_number': line.line_number,
+            'product_id': line.product_id,
+            'sku': line.sku,
+            'product_name': line.product_name,
+            'base_unit': line.base_unit,
+            'quantity_base': line.quantity_base,
+            'expiration_date': line.expiration_date,
+            'source_movement_id': source_movement.id,
+            'destination_movement_id': destination_movement.id,
+        })
+    return {
+        'id': transfer.id,
+        'source_branch_id': transfer.source_branch_id,
+        'destination_branch_id': transfer.destination_branch_id,
+        'request_id': transfer.request_id,
+        'created_by_id': transfer.created_by_id,
+        'created_at': transfer.created_at,
+        'items': items,
+    }
+
+
+def _stock_transfer_for_user(
+    request: HttpRequest,
+    transfer_id: UUID,
+) -> StockTransfer:
+    try:
+        transfer = (
+            StockTransfer.objects.filter(business_id=request.user.business_id)
+            .prefetch_related(
+                Prefetch(
+                    'items',
+                    queryset=StockTransferLine.objects.prefetch_related(
+                        'inventory_movements'
+                    ).order_by('line_number'),
+                )
+            )
+            .get(id=transfer_id)
+        )
+    except StockTransfer.DoesNotExist as exc:
+        raise HttpError(404, 'Stock transfer not found') from exc
+    _branch_for_user(request, transfer.source_branch_id)
+    _branch_for_user(request, transfer.destination_branch_id)
+    return transfer
+
+
 @router.get('/balances', response=list[InventoryBalanceOutput], auth=django_auth)
 def list_inventory_balances(request: HttpRequest, branch_id: UUID):
     require_roles(request.user, *INVENTORY_VIEWERS)
@@ -396,6 +542,7 @@ def create_stock_receipt(request: HttpRequest, payload: StockReceiptInput):
             'product_unit_id': item.product_unit_id,
             'quantity': item.quantity,
             'unit_cost': item.unit_cost,
+            'expiration_date': item.expiration_date,
         }
         for item in payload.items
     ]
@@ -452,6 +599,98 @@ def list_stock_receipts(
 )
 def get_stock_receipt(request: HttpRequest, receipt_id: UUID):
     return _receipt_output(_stock_receipt_for_user(request, receipt_id))
+
+
+@router.post('/transfers', response=StockTransferOutput, auth=django_auth)
+def create_stock_transfer(request: HttpRequest, payload: StockTransferInput):
+    require_csrf_token(request)
+    require_roles(request.user, *STOCK_TRANSFER_RECORDERS)
+    source_branch = _branch_for_user(request, payload.source_branch_id)
+    destination_branch = _branch_for_user(request, payload.destination_branch_id)
+    if source_branch.id == destination_branch.id:
+        raise HttpError(409, 'Source and destination branches must be different')
+
+    fingerprint = _stock_transfer_fingerprint(
+        source_branch_id=source_branch.id,
+        destination_branch_id=destination_branch.id,
+        items=payload.items,
+    )
+    items: list[StockTransferItemData] = [
+        {
+            'product_id': item.product_id,
+            'quantity_base': item.quantity_base,
+            'expiration_date': item.expiration_date,
+        }
+        for item in payload.items
+    ]
+
+    try:
+        transfer = record_stock_transfer(
+            business=request.user.business,
+            source_branch=source_branch,
+            destination_branch=destination_branch,
+            created_by=request.user,
+            request_id=payload.request_id,
+            request_fingerprint=fingerprint,
+            items=items,
+        )
+    except InventoryRequestConflict as exc:
+        raise HttpError(409, str(exc)) from exc
+    except (InventoryRuleViolation, InsufficientStockError) as exc:
+        raise HttpError(409, str(exc)) from exc
+    except IntegrityError:
+        transfer = StockTransfer.objects.filter(
+            business_id=request.user.business_id,
+            request_id=payload.request_id,
+        ).first()
+        if transfer is None:
+            raise
+        if transfer.request_fingerprint != fingerprint:
+            raise HttpError(
+                409,
+                'Request ID was already used for a different stock transfer',
+            )
+    return _stock_transfer_output(
+        _stock_transfer_for_user(request, transfer.id)
+    )
+
+
+@router.get('/transfers', response=list[StockTransferOutput], auth=django_auth)
+def list_stock_transfers(
+    request: HttpRequest,
+    branch_id: UUID,
+    limit: int = Query(100, ge=1, le=500),
+):
+    require_roles(request.user, *INVENTORY_VIEWERS)
+    branch = _branch_for_user(request, branch_id)
+    transfers = (
+        StockTransfer.objects.filter(
+            business_id=request.user.business_id,
+        )
+        .filter(Q(source_branch=branch) | Q(destination_branch=branch))
+        .prefetch_related(
+            Prefetch(
+                'items',
+                queryset=StockTransferLine.objects.prefetch_related(
+                    'inventory_movements'
+                ).order_by('line_number'),
+            )
+        )
+        .order_by('-created_at', '-id')
+    )
+    return [_stock_transfer_output(transfer) for transfer in transfers[:limit]]
+
+
+@router.get(
+    '/transfers/{transfer_id}',
+    response=StockTransferOutput,
+    auth=django_auth,
+)
+def get_stock_transfer(request: HttpRequest, transfer_id: UUID):
+    require_roles(request.user, *INVENTORY_VIEWERS)
+    return _stock_transfer_output(
+        _stock_transfer_for_user(request, transfer_id)
+    )
 
 
 @router.get('/movements', response=list[InventoryMovementOutput], auth=django_auth)

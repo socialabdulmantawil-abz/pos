@@ -85,6 +85,7 @@ class StockReceiptLine(BusinessModel):
     received_unit_cost = models.DecimalField(max_digits=12, decimal_places=4)
     base_unit_cost = models.DecimalField(max_digits=16, decimal_places=4)
     line_total = models.DecimalField(max_digits=24, decimal_places=7)
+    expiration_date = models.DateField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -219,16 +220,111 @@ class StockCountLine(BusinessModel):
         ]
 
 
+class StockBatch(BusinessModel):
+    branch = models.ForeignKey(
+        'organizations.Branch',
+        on_delete=models.PROTECT,
+        related_name='stock_batches',
+    )
+    product = models.ForeignKey(
+        'catalog.Product',
+        on_delete=models.PROTECT,
+        related_name='stock_batches',
+    )
+    expiration_date = models.DateField(null=True, blank=True)
+    batch_key = models.CharField(max_length=20)
+    base_unit = models.CharField(max_length=10)
+    on_hand = models.DecimalField(
+        max_digits=18,
+        decimal_places=6,
+        default=Decimal('0.000000'),
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['business', 'branch', 'product', 'batch_key'],
+                name='unique_stock_batch',
+            ),
+        ]
+
+
+class StockTransfer(BusinessModel):
+    source_branch = models.ForeignKey(
+        'organizations.Branch',
+        on_delete=models.PROTECT,
+        related_name='source_stock_transfers',
+    )
+    destination_branch = models.ForeignKey(
+        'organizations.Branch',
+        on_delete=models.PROTECT,
+        related_name='destination_stock_transfers',
+    )
+    request_id = models.UUIDField()
+    request_fingerprint = models.CharField(max_length=64)
+    created_by = models.ForeignKey(
+        'accounts.User',
+        on_delete=models.PROTECT,
+        related_name='stock_transfers',
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['business', 'request_id'],
+                name='unique_stock_transfer_request',
+            ),
+        ]
+
+
+class StockTransferLine(BusinessModel):
+    transfer = models.ForeignKey(
+        StockTransfer,
+        on_delete=models.PROTECT,
+        related_name='items',
+    )
+    product = models.ForeignKey(
+        'catalog.Product',
+        on_delete=models.PROTECT,
+        related_name='stock_transfer_lines',
+    )
+    line_number = models.PositiveSmallIntegerField()
+    sku = models.CharField(max_length=100)
+    product_name = models.CharField(max_length=300)
+    base_unit = models.CharField(max_length=10)
+    quantity_base = models.DecimalField(max_digits=18, decimal_places=6)
+    expiration_date = models.DateField(null=True, blank=True)
+    batch_key = models.CharField(max_length=20)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['transfer', 'line_number'],
+                name='unique_stock_transfer_line_number',
+            ),
+            models.UniqueConstraint(
+                fields=['transfer', 'product', 'batch_key'],
+                name='unique_stock_transfer_product_batch',
+            ),
+            models.CheckConstraint(
+                condition=Q(quantity_base__gt=0),
+                name='stock_transfer_line_quantity_positive',
+            ),
+        ]
+
+
 class InventoryMovement(BusinessModel):
     OPENING = 'opening'
     ADJUSTMENT = 'adjustment'
     SALE = 'sale'
     RECEIPT = 'receipt'
+    TRANSFER = 'transfer'
     MOVEMENT_TYPE_CHOICES = [
         (OPENING, 'Opening stock'),
         (ADJUSTMENT, 'Stock adjustment'),
         (SALE, 'Sale'),
         (RECEIPT, 'Stock receipt'),
+        (TRANSFER, 'Stock transfer'),
     ]
 
     balance = models.ForeignKey(
@@ -272,6 +368,13 @@ class InventoryMovement(BusinessModel):
         null=True,
         blank=True,
         related_name='inventory_movement',
+    )
+    transfer_line = models.ForeignKey(
+        StockTransferLine,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='inventory_movements',
     )
     created_by = models.ForeignKey(
         'accounts.User',
@@ -326,6 +429,22 @@ class InventoryMovement(BusinessModel):
                         request_id__isnull=True,
                         sale_line__isnull=True,
                         receipt_line__isnull=False,
+                        stock_count_line__isnull=True,
+                    )
+                    | Q(
+                        movement_type='transfer',
+                        quantity_delta__gt=0,
+                        transfer_line__isnull=False,
+                        sale_line__isnull=True,
+                        receipt_line__isnull=True,
+                        stock_count_line__isnull=True,
+                    )
+                    | Q(
+                        movement_type='transfer',
+                        quantity_delta__lt=0,
+                        transfer_line__isnull=False,
+                        sale_line__isnull=True,
+                        receipt_line__isnull=True,
                         stock_count_line__isnull=True,
                     )
                 ),
