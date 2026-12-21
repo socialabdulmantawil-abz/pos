@@ -1,0 +1,427 @@
+.wrapper {
+  width: 100%;
+}
+
+.tableHeading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 1.25fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  min-height: 66px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.tableHeading h2 {
+  margin: 0;
+  color: var(--midnight-navy);
+  font-family: var(--font-manrope), Arial, Helvetica, sans-serif;
+  font-size: 20px;
+}
+
+.recordCount {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.headingMeta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.searchBox {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: min(100%, 360px);
+  flex: 0 1 360px;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--muted-foreground);
+}
+
+.searchBox:focus-within {
+  border-color: var(--deep-teal);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--deep-teal) 12%, transparent);
+}
+
+.searchBox input {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 13px;
+}
+
+.tableWrap {
+  overflow-x: auto;
+  border-radius: 0 0 14px 14px;
+}
+
+.table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.table th,
+.table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-color);
+  white-space: nowrap;
+  font-size: 13px;
+  vertical-align: middle;
+}
+
+.table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.stickyHeader {
+  position: sticky !important;
+  z-index: 4 !important;
+  background: var(--surface) !important;
+}
+
+.stickyCell {
+  position: sticky;
+  z-index: 2;
+  background: var(--surface);
+  box-shadow: 1px 0 0 var(--border-color);
+}
+
+.table tbody tr:nth-child(even) .stickyCell {
+  background: color-mix(in srgb, var(--deep-teal) 5%, var(--surface));
+}
+
+.table tbody tr:hover .stickyCell {
+  background: color-mix(in srgb, var(--deep-teal) 11%, var(--surface));
+}
+
+.headerControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.headerButton {
+  display: inline-grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.headerButton:hover,
+.headerButtonActive {
+  border-color: var(--border-color);
+  background: color-mix(in srgb, var(--deep-teal) 9%, var(--surface));
+  color: var(--deep-teal);
+}
+
+.filterWrap {
+  position: relative;
+}
+
+.filterMenu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 170px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  background: var(--surface);
+  box-shadow: 0 10px 28px rgb(15 23 42 / 14%);
+  color: var(--foreground);
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.filterMenu strong {
+  padding: 5px 8px;
+  color: var(--muted-foreground);
+  font-size: 10px;
+}
+
+.filterOption {
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+  text-align: left;
+  text-transform: none;
+  font-size: 12px;
+}
+
+.filterOption:hover,
+.filterOption[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--deep-teal) 9%, var(--surface));
+  color: var(--deep-teal);
+}
+
+.emptyState {
+  padding: 26px 16px !important;
+  color: var(--muted-foreground) !important;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .tableHeading {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px 14px;
+    padding: 14px 16px;
+  }
+
+  .tableHeading h2 {
+    font-size: 18px;
+  }
+
+  .headingMeta {
+    gap: 8px;
+  }
+
+  .toolbar {
+    grid-column: 1 / -1;
+    justify-content: stretch;
+  }
+
+  .searchBox {
+    flex-basis: auto;
+    width: 100%;
+  }
+
+}
+
+.table td {
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.table tbody tr:nth-child(odd) {
+  background: var(--surface);
+}
+
+.table tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--deep-teal) 5%, var(--surface));
+}
+
+.table tbody tr:hover {
+  background: color-mix(in srgb, var(--deep-teal) 11%, var(--surface));
+}
+
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.alignRight {
+  text-align: right;
+}
+
+.actionsHeader {
+  min-width: 80px;
+}
+
+.actionsCell {
+  white-space: nowrap;
+}
+
+.actionGroup {
+  position: fixed;
+  z-index: 1001;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  padding: 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 12px 28px rgb(15 23 42 / 18%);
+}
+
+.actionCellContent {
+  display: inline-grid;
+  place-items: center;
+}
+
+.actionMenuBackdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: default;
+}
+
+.actionMenuButton {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  box-sizing: border-box;
+  width: auto;
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--deep-teal);
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1.25;
+  white-space: nowrap;
+  font-weight: 600;
+  text-align: left;
+}
+
+.actionMenuButton:hover:not(:disabled) {
+  border-color: var(--deep-teal);
+  background: color-mix(in srgb, var(--deep-teal) 9%, var(--surface));
+}
+
+.actionMenuButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.actionMenuButton svg {
+  flex: 0 0 15px;
+}
+
+.actionButton {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--deep-teal);
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.actionButton:hover:not(:disabled) {
+  border-color: var(--deep-teal);
+  background: color-mix(in srgb, var(--deep-teal) 12%, var(--surface));
+}
+
+.actionButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+.danger:hover:not(:disabled) {
+  border-color: var(--muted-coral);
+  background: color-mix(in srgb, var(--muted-coral) 16%, var(--surface));
+  color: #a33a2b;
+}
+
+.success:hover:not(:disabled) {
+  border-color: var(--soft-sage);
+  background: color-mix(in srgb, var(--soft-sage) 20%, var(--surface));
+  color: #2f6b4f;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  border-top: 1px solid var(--border-color);
+  flex-wrap: wrap;
+}
+
+.pageInfo {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pager button {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--foreground);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.pager button:hover:not(:disabled) {
+  border-color: var(--deep-teal);
+  background: color-mix(in srgb, var(--deep-teal) 9%, var(--surface));
+}
+
+.pager button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.pager .activePage {
+  border-color: var(--deep-teal);
+  background: var(--deep-teal);
+  color: var(--pearl-white);
+}
+
+.pager .activePage:hover {
+  background: var(--deep-teal);
+}
