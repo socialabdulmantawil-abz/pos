@@ -17,6 +17,8 @@ Status is Proposed or Approved. Only the owner approves.
 | 2026-12-06 | Defer weighing-scale label and delivery confirmations until the store setup is ready | Approved |
 | 2026-12-06 | Defer additional checkout business rules until implementation starts | Approved |
 | 2026-12-13 | Stock receipts capture supplier, reference, and received unit cost; convert received product units to base stock and keep the cost as a receipt snapshot without changing catalog unit cost | Approved |
+| 2026-12-21 | Stock counts snapshot all active products at draft time and are counted in each product's base unit; owners, assigned-branch managers, and assigned-branch stock clerks can draft, edit, and post counts | Approved |
+| 2026-12-21 | Posting a stock count requires every product to be counted and is atomic and idempotent; the first count for a product with no prior branch movements records opening stock, and later counts post nonzero variances as stock adjustments | Approved |
 | 2026-12-05 | One modular Django Ninja backend with PostgreSQL on Neon | Proposed |
 | 2026-12-05 | Next.js with Tauri for checkout lanes | Proposed |
 | 2026-12-05 | Dexie.js offline sales queue | Proposed |

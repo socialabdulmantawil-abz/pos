@@ -1,7 +1,7 @@
 # Project Status
 
-**Current phase:** Month 3: Receiving (API merged; migration applied)
-**Last updated:** 2026-12-13
+**Current phase:** Month 3: Inventory operations (stock counts implemented locally)
+**Last updated:** 2026-12-21
 
 ## Progress
 
@@ -42,6 +42,13 @@
   #15, and migration `inventory.0003_stockreceipt_stockreceiptline_and_more`
   was tested on a disposable Neon branch and applied to production after
   explicit approval. Production has both receipt tables and zero receipts.
+- Stock count drafts snapshot all active products; owners and assigned-branch
+  managers or stock clerks can enter counted base-unit quantities, then post a
+  complete, atomic, idempotent count. The first count for a branch product with
+  no prior movements records opening stock; later counts post nonzero variances
+  as adjustment movements linked to the count sheet. The API is implemented on
+  `phase3/stock-counts` and awaits review/merge; migration
+  `inventory.0004_stock_counts` has not been applied to Neon.
 - BIR/VAT work is deferred until the store begins operating.
 - The remaining 250 source products will not be loaded for now.
 - Weighing-scale labels, delivery rules, and additional checkout rules are
@@ -57,8 +64,8 @@
   discounts, internal non-fiscal receipt data, signed offline catalogs,
   idempotent sale sync, and oversell review flags is merged in PRs #14 and #15.
   The lane UI, Dexie outbox, and printer integration remain unbuilt.
-- All 91 Django tests pass against in-memory SQLite; the inventory-specific
-  suite has 11 tests. Django checks and `makemigrations --check --dry-run`
+- All 96 Django tests pass against in-memory SQLite; the inventory-specific
+  suite has 16 tests. Django checks and `makemigrations --check --dry-run`
   pass. Production has 50 products, units, and unit costs, 50 barcodes, and
   100 prices. After the receiving migration, the receipt tables exist and
   contain no receipts; prior inspection found no inventory balances or
@@ -93,12 +100,15 @@
 - [x] Cash-only sales persistence implemented and merged
 - [x] Branch-level inventory ledger and sale deductions implemented,
       validated, and merged in PR #12
-- [ ] Payment methods, discounts, receipts, and offline sync (owner decisions
-      confirmed; backend implementation and validation in progress)
+- [x] Payment methods, discounts, receipts, and offline sync backend
+      implementation and validation (merged in PRs #14 and #15)
 
 ## Month 3: inventory operations
 
 - [x] Branch stock-receiving backend API with atomic quantity conversion,
       supplier/reference and cost snapshots, and idempotent requests
 - [x] Apply the receiving migration to Neon after explicit approval
-- [ ] Add stock transfers, counts, and expiry tracking
+- [ ] Stock count drafts, base-unit entry, and atomic opening/variance posting
+      (implemented and tested on `phase3/stock-counts`; awaiting review/merge
+      and explicit Neon migration approval)
+- [ ] Add stock transfers and expiry tracking

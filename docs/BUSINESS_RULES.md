@@ -72,6 +72,15 @@ deferred.
   the product's base unit. Receipts capture supplier name, supplier reference,
   and received unit cost. The received cost is a receipt snapshot and does not
   change the catalog's effective-dated unit cost.
+- Stock counts snapshot every active product when the count is drafted and are
+  recorded in each product's base unit. Owners, assigned-branch managers, and
+  assigned-branch stock clerks can create drafts, enter counted quantities, and
+  post counts.
+- Posting a count is atomic and requires every product on the count sheet to be
+  counted. If a branch product has no prior stock movements, the posted count
+  records opening stock; otherwise the difference between counted and on-hand
+  stock is posted as an audited adjustment movement. A zero variance does not
+  create a movement.
 - Convert sold product units to the base unit using the configured unit factor.
 - Stock starts at zero until opening stock is recorded. A product's base unit
   cannot be changed after inventory has been initialized.

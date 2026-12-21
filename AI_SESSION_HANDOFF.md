@@ -2,6 +2,30 @@
 
 Add the newest entry at the top.
 
+## 2026-12-21: stock counts API
+
+- **Done:** Implemented draft/edit/post stock counts on `phase3/stock-counts`:
+  `POST /api/v1/inventory/counts` snapshots all active products at draft time;
+  `GET /api/v1/inventory/counts` and `GET /api/v1/inventory/counts/{id}` list
+  or show counts; `PATCH /api/v1/inventory/counts/{id}` updates counted
+  base-unit quantities; and `POST /api/v1/inventory/counts/{id}/post` posts a
+  complete count atomically and idempotently. Owners, assigned-branch managers,
+  and assigned-branch stock clerks can draft, edit, and post. Products with no
+  prior branch movements are initialized as opening stock; later counts post
+  nonzero variances as adjustments linked to the count line. Added
+  `StockCount`/`StockCountLine` models, migration `inventory.0004_stock_counts`,
+  inventory movement linkage, and tests. Recorded owner-approved count rules
+  in the decision log and business rules.
+- **Validation:** 96 Django tests passed against in-memory SQLite (16 inventory
+  tests); Django checks and `makemigrations --check --dry-run` pass.
+- **Problems:** Migration `inventory.0004_stock_counts` is on the working branch
+  only and has not been applied to Neon production. There is no stock-count UI
+  yet.
+- **Next:** Review and merge the stock-count branch, test and apply the
+  migration to Neon only after explicit approval, then implement stock
+  transfers and expiry tracking (expiry rules remain deferred until owner
+  confirmation).
+
 ## 2026-12-13: stock-receiving migration applied
 
 - **Done:** Confirmed the stock-receiving backend was merged in PR #15. Tested

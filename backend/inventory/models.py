@@ -106,6 +106,119 @@ class StockReceiptLine(BusinessModel):
         ]
 
 
+class StockCount(BusinessModel):
+    DRAFT = 'draft'
+    POSTED = 'posted'
+    STATUS_CHOICES = [
+        (DRAFT, 'Draft'),
+        (POSTED, 'Posted'),
+    ]
+
+    branch = models.ForeignKey(
+        'organizations.Branch',
+        on_delete=models.PROTECT,
+        related_name='stock_counts',
+    )
+    status = models.CharField(
+        max_length=10,
+        choices=STATUS_CHOICES,
+        default=DRAFT,
+    )
+    note = models.CharField(max_length=200, blank=True)
+    request_id = models.UUIDField()
+    request_fingerprint = models.CharField(max_length=64)
+    created_by = models.ForeignKey(
+        'accounts.User',
+        on_delete=models.PROTECT,
+        related_name='stock_counts',
+    )
+    posted_by = models.ForeignKey(
+        'accounts.User',
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='posted_stock_counts',
+    )
+    posted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['business', 'request_id'],
+                name='unique_stock_count_request',
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(
+                        status='draft',
+                        posted_by__isnull=True,
+                        posted_at__isnull=True,
+                    )
+                    | Q(
+                        status='posted',
+                        posted_by__isnull=False,
+                        posted_at__isnull=False,
+                    )
+                ),
+                name='stock_count_status_fields_valid',
+            ),
+        ]
+
+
+class StockCountLine(BusinessModel):
+    count = models.ForeignKey(
+        StockCount,
+        on_delete=models.PROTECT,
+        related_name='items',
+    )
+    product = models.ForeignKey(
+        'catalog.Product',
+        on_delete=models.PROTECT,
+        related_name='stock_count_lines',
+    )
+    line_number = models.PositiveSmallIntegerField()
+    sku = models.CharField(max_length=100)
+    product_name = models.CharField(max_length=300)
+    base_unit = models.CharField(max_length=10)
+    counted_quantity = models.DecimalField(
+        max_digits=18,
+        decimal_places=6,
+        null=True,
+        blank=True,
+    )
+    system_quantity = models.DecimalField(
+        max_digits=18,
+        decimal_places=6,
+        null=True,
+        blank=True,
+    )
+    variance = models.DecimalField(
+        max_digits=18,
+        decimal_places=6,
+        null=True,
+        blank=True,
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['count', 'line_number'],
+                name='unique_stock_count_line_number',
+            ),
+            models.UniqueConstraint(
+                fields=['count', 'product'],
+                name='unique_stock_count_product',
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(counted_quantity__isnull=True)
+                    | Q(counted_quantity__gte=0)
+                ),
+                name='stock_count_line_counted_nonnegative',
+            ),
+        ]
+
+
 class InventoryMovement(BusinessModel):
     OPENING = 'opening'
     ADJUSTMENT = 'adjustment'
@@ -148,6 +261,13 @@ class InventoryMovement(BusinessModel):
     )
     receipt_line = models.OneToOneField(
         StockReceiptLine,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='inventory_movement',
+    )
+    stock_count_line = models.OneToOneField(
+        StockCountLine,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
@@ -198,6 +318,7 @@ class InventoryMovement(BusinessModel):
                         request_id__isnull=True,
                         sale_line__isnull=False,
                         receipt_line__isnull=True,
+                        stock_count_line__isnull=True,
                     )
                     | Q(
                         movement_type='receipt',
@@ -205,6 +326,7 @@ class InventoryMovement(BusinessModel):
                         request_id__isnull=True,
                         sale_line__isnull=True,
                         receipt_line__isnull=False,
+                        stock_count_line__isnull=True,
                     )
                 ),
                 name='inventory_movement_fields_valid',

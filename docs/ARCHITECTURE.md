@@ -39,6 +39,15 @@ idempotent receipts; configured product-unit quantities are converted to base
 stock in an atomic transaction. Supplier details and received costs are
 snapshotted on the receipt without changing catalog unit-cost history.
 
+## Stock counts
+
+The backend snapshots all active products into a draft stock count through
+`/api/v1/inventory/counts`. Owners and assigned-branch managers or stock clerks
+can enter counted quantities in each product's base unit and post the complete
+count through `/api/v1/inventory/counts/{id}/post`. Posting is atomic and
+idempotent. A product's first recorded movement is opening stock; later counts
+post nonzero variances as adjustment movements linked to the count line.
+
 ## Limits to design for
 
 - A signed catalog remains usable offline until the device refreshes it. A
