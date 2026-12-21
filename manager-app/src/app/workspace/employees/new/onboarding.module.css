@@ -69,8 +69,7 @@
 .addressCheck { display: inline-flex; align-items: center; gap: 7px; color: var(--muted-foreground); font-size: 12px; font-weight: 600; cursor: pointer; }
 .addressCheck input { flex: 0 0 16px; width: 16px; height: 16px; margin: 0; padding: 0; accent-color: var(--deep-teal); }
 .requiredMark { color: var(--muted-foreground); font-size: 11px; font-weight: 600; margin-left: 5px; }
-.checkRow { display: flex; align-items: center; gap: 10px; color: var(--foreground); }
-.checkRow input { width: 18px; height: 18px; }
+.checkRow { display: flex; align-items: center; gap: 9px; min-height: 28px; color: var(--foreground); font-size: 13px; line-height: 1.35; }
 .privacy { padding: 11px 13px; border-left: 4px solid var(--deep-teal); border-radius: 8px; background: color-mix(in srgb, var(--deep-teal) 6%, var(--surface)); line-height: 1.4; }
 .privacy p { margin-top: 5px; color: var(--muted-foreground); font-size: 12px; }
 .formActions { display: flex; align-items: center; justify-content: flex-end; gap: 9px; }
@@ -119,6 +118,7 @@
   border-color: var(--deep-teal);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--deep-teal) 16%, transparent);
 }
+.form input[type="checkbox"] { flex: 0 0 16px; width: 16px; height: 16px; min-height: 16px; margin: 0; padding: 0; accent-color: var(--deep-teal); }
 .form input:disabled { border-color: #d6dbe2; background: #edf0f4; color: #707987; cursor: not-allowed; opacity: 1; }
 
 .numberPreview {
