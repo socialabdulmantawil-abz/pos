@@ -1,6 +1,7 @@
 # Project Status
 
-**Current phase:** Month 3: Inventory operations (stock counts implemented locally)
+**Current phase:** Month 3: Inventory operations (stock counts implemented and
+migration applied)
 **Last updated:** 2026-12-21
 
 ## Progress
@@ -46,9 +47,10 @@
   managers or stock clerks can enter counted base-unit quantities, then post a
   complete, atomic, idempotent count. The first count for a branch product with
   no prior movements records opening stock; later counts post nonzero variances
-  as adjustment movements linked to the count sheet. The API is implemented on
-  `phase3/stock-counts` and awaits review/merge; migration
-  `inventory.0004_stock_counts` has not been applied to Neon.
+  as adjustment movements linked to the count sheet. The API was merged in PR
+  #17, and migration `inventory.0004_stock_counts` was tested on a disposable
+  production-derived branch and applied to Neon production after explicit
+  approval. Production retains 50 products and has zero stock-count records.
 - BIR/VAT work is deferred until the store begins operating.
 - The remaining 250 source products will not be loaded for now.
 - Weighing-scale labels, delivery rules, and additional checkout rules are
@@ -108,7 +110,6 @@
 - [x] Branch stock-receiving backend API with atomic quantity conversion,
       supplier/reference and cost snapshots, and idempotent requests
 - [x] Apply the receiving migration to Neon after explicit approval
-- [ ] Stock count drafts, base-unit entry, and atomic opening/variance posting
-      (implemented and tested on `phase3/stock-counts`; awaiting review/merge
-      and explicit Neon migration approval)
+- [x] Stock count drafts, base-unit entry, and atomic opening/variance posting
+      (merged in PR #17; migration applied to Neon after explicit approval)
 - [ ] Add stock transfers and expiry tracking
