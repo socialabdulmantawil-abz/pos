@@ -78,6 +78,8 @@
   color: var(--muted-foreground);
 }
 
+.emptyActions { margin-top: 16px; }
+
 .loadingContent {
   display: flex;
   flex-direction: column;

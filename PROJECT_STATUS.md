@@ -11,6 +11,10 @@ migration applied)
   redacted audit metadata, profile completion, separate POS access controls,
   and employee profile/edit views. Migration `accounts.0003` is applied to the
   configured Neon database.
+- Product catalog CRUD screens are implemented locally with guided add/edit,
+  product details, duplicate, and deactivate/reactivate flows. Product core
+  data, units, barcode, and effective-dated price/cost records save atomically
+  through the catalog API.
 
 - Login, logout, PIN change, lockout, expired-lock reset, and CSRF-protected
   session endpoints are implemented.

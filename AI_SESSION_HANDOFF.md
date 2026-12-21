@@ -2,6 +2,24 @@
 
 Add the newest entry at the top.
 
+## 2026-12-22: product catalog CRUD UI
+
+- **Done:** Added a guided three-step product form styled after Employee 201
+  onboarding, category selection, core details, package/barcode, pricing,
+  cost, VAT/discount and active state. Added product detail/edit/duplicate
+  routes, a New product table action, and activate/deactivate actions. The new
+  atomic catalog API writes the product, base/case units, barcode, prices and
+  cost versions in one transaction. Historical price and cost records are
+  appended only when values change; product deactivation preserves history.
+- **Validation:** Django system/migration checks, TypeScript, ESLint, and
+  `git diff --check` passed. No model migration is needed. Automated tests were
+  not run.
+- **Problems:** Price changes are restricted by existing price permissions;
+  cost changes are owner-only. Product case conversion updates retain the
+  existing unit record and price history.
+- **Next:** Review the product workflows in the signed-in UI and commit/push
+  this coherent change on `phase5/product-crud-ui`.
+
 ## 2026-12-22: Employee 201 file module
 
 - **Done:** Added business-scoped employee profiles, draft onboarding,

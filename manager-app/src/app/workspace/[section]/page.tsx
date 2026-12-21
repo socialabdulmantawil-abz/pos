@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { DataTable, TableAction, TableColumn } from "@/components/data-table";
 import { updateEmployeePosAccess } from "@/lib/employees";
+import { ProductCatalogInput, ProductCatalogRow, saveProductCatalog } from "@/lib/products";
 import styles from "./workspace.module.css";
 
 type Section = "sales" | "inventory" | "products" | "employees" | "reports";
@@ -33,24 +34,8 @@ type InventoryBalance = {
   base_unit: string;
 };
 
-type Product = {
-  sku: string;
-  name: string;
-  name_fil?: string;
-  category?: string;
-  base_unit: string;
-  barcode?: string;
-  cost?: string | number | null;
-  retail_price?: string | number | null;
-  wholesale_min_qty?: string | number | null;
-  wholesale_price?: string | number | null;
-  case_name?: string;
-  case_factor?: string | number | null;
-  case_retail_price?: string | number | null;
-  discount_type?: string;
-  vat_status?: string;
+type Product = ProductCatalogRow & {
   stock_on_hand?: string;
-  is_active: boolean;
 };
 
 type Employee = {
@@ -124,7 +109,7 @@ async function loadSection(section: Section): Promise<unknown[]> {
 
   if (section === "products") {
     const [products, branches] = await Promise.all([
-      apiGet<Product[]>("/api/v1/products?offset=0&limit=100"),
+      apiGet<Product[]>("/api/v1/products?offset=0&limit=500"),
       apiGet<Branch[]>("/api/v1/branches"),
     ]);
     if (!branches.length) return products.map((product) => ({ ...product, stock_on_hand: "0" }));
@@ -165,7 +150,7 @@ function stockAvailability(quantityValue: string | undefined) {
 }
 
 function LoadingSkeleton({ section, title }: { section: string; title: string }) {
-  const columnCount = section === "products" ? 8 : section === "inventory" ? 5 : section === "employees" ? 5 : 4;
+  const columnCount = section === "products" ? 18 : section === "inventory" ? 5 : section === "employees" ? 5 : 4;
   const columns = Array.from({ length: columnCount }, (_, index) => index);
   return <div className={styles.loadingContent} role="status" aria-label={`Loading ${title.toLowerCase()} records`}>
     {section === "reports" && <div className={styles.skeletonMetrics}>
@@ -302,6 +287,7 @@ function WorkspaceContent() {
       { key: "case-retail-price", label: "Case retail price", align: "right", render: (row) => displayMoney((row as Product).case_retail_price) },
       { key: "discount-type", label: "Discount type", render: (row) => displayValue((row as Product).discount_type) },
       { key: "vat-status", label: "VAT status", render: (row) => displayValue((row as Product).vat_status) },
+      { key: "catalog-status", label: "Catalog status", render: (row) => ((row as Product).is_active ? "Active" : "Inactive"), value: (row) => (row as Product).is_active ? "Active" : "Inactive", sortable: true, filterable: true },
       { key: "status", label: "Status", render: (row) => {
         const availability = stockAvailability((row as Product).stock_on_hand);
         return <span aria-label={availability.label} className={`${styles.availabilityDot} ${styles[availability.tone]}`} role="img" title={`${availability.label} (${(row as Product).stock_on_hand ?? 0} ${(row as Product).base_unit})`} />;
@@ -316,6 +302,34 @@ function WorkspaceContent() {
     ];
   }, [section]);
   const rowActions = (row: unknown): TableAction[] => {
+    if (section === "products") {
+      const product = row as Product;
+      const input: ProductCatalogInput = {
+        sku: product.sku,
+        name: product.name,
+        name_fil: product.name_fil,
+        category_id: product.category_id,
+        base_unit: product.base_unit,
+        sold_by_weight: product.sold_by_weight,
+        vat_status: product.vat_status as ProductCatalogInput["vat_status"],
+        discount_type: product.discount_type as ProductCatalogInput["discount_type"],
+        is_active: product.is_active,
+        barcode: product.barcode,
+        cost: product.cost === null ? null : String(product.cost),
+        retail_price: product.retail_price === null ? null : String(product.retail_price),
+        wholesale_min_qty: product.wholesale_min_qty === null ? null : String(product.wholesale_min_qty),
+        wholesale_price: product.wholesale_price === null ? null : String(product.wholesale_price),
+        case_name: product.case_name,
+        case_factor: product.case_factor === null ? null : String(product.case_factor),
+        case_retail_price: product.case_retail_price === null ? null : String(product.case_retail_price),
+      };
+      return [
+        { label: "View", icon: "view", onClick: () => router.push(`/workspace/products/${product.id}`) },
+        { label: "Edit", icon: "edit", onClick: () => router.push(`/workspace/products/${product.id}/edit`) },
+        { label: "Duplicate", icon: "copy", onClick: () => router.push(`/workspace/products/${product.id}/duplicate`) },
+        { label: product.is_active ? "Deactivate" : "Activate", icon: "toggle", onClick: () => { void saveProductCatalog({ ...input, is_active: !product.is_active }, product.id).then((updated) => setState((current): DataState => { if (current.status !== "ready") return current; return { status: "ready", data: current.data.map((item) => (item as Product).id === product.id ? { ...product, ...updated, stock_on_hand: product.stock_on_hand } : item) }; })).catch((updateError: unknown) => setState({ status: "error", data: null, message: updateError instanceof Error ? updateError.message : "Unable to update product status." })); } },
+      ];
+    }
     if (section === "employees") {
       const employee = row as Employee;
       return [
@@ -347,7 +361,7 @@ function WorkspaceContent() {
       )}
 
       {state.status === "ready" && state.data.length === 0 && (
-        <div className={styles.state}>No {title.toLowerCase()} records found.</div>
+        <div className={styles.state}>No {title.toLowerCase()} records found.{section === "products" && <div className={styles.emptyActions}><Link className={styles.onboardLink} href="/workspace/products/new">New product</Link></div>}</div>
       )}
 
       {state.status === "ready" && state.data.length > 0 && (
@@ -374,6 +388,7 @@ function WorkspaceContent() {
               title={`${title} records`}
               headerAction={<div className={styles.headerActions}>
                 {section === "employees" && <Link className={styles.onboardLink} href="/workspace/employees/new">New employee</Link>}
+                {section === "products" && <Link className={styles.onboardLink} href="/workspace/products/new">New product</Link>}
                 <span className={styles.liveBadge} role="img" aria-label="Database connected" title="Connected to the live database"><span className={styles.statusDot} /></span>
               </div>}
               columns={tableColumns}
@@ -381,7 +396,7 @@ function WorkspaceContent() {
               rowKey={(row) => {
                 if (section === "sales" || section === "reports") return (row as Sale).id;
                 if (section === "inventory") return (row as InventoryBalance).sku;
-                if (section === "products") return (row as Product).sku;
+                if (section === "products") return (row as Product).id;
                 return (row as Employee).id;
               }}
               actions={rowActions}

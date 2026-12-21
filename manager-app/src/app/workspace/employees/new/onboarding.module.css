@@ -58,6 +58,7 @@
 .formSection h2 { margin: 0; color: var(--midnight-navy); font-size: 17px; }
 .fieldGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px 14px; }
 .stepper { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 2px; padding: 0; list-style: none; }
+.productStepper { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .stepper li { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted-foreground); font-size: 12px; }
 .stepper li > span { display: grid; flex: 0 0 26px; place-items: center; width: 26px; height: 26px; border: 1px solid var(--border-color); border-radius: 50%; background: var(--surface); font-weight: 700; }
 .stepper li small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
