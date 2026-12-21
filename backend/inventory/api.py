@@ -6,6 +6,7 @@ from typing import Literal
 from uuid import UUID
 
 from django.db import IntegrityError
+from django.db.models import Prefetch
 from django.http import HttpRequest
 from ninja import Query, Router, Schema
 from ninja.errors import HttpError
@@ -18,14 +19,24 @@ from core.permissions import require_roles
 from core.security import require_csrf_token
 from organizations.models import Branch
 
-from .models import InventoryBalance, InventoryMovement, StockReceipt
+from .models import (
+    InventoryBalance,
+    InventoryMovement,
+    StockCount,
+    StockCountLine,
+    StockReceipt,
+)
 from .services import (
     InsufficientStockError,
     InventoryRequestConflict,
     InventoryRuleViolation,
+    StockCountItemData,
     StockReceiptItemData,
+    create_stock_count_draft,
+    post_stock_count as post_stock_count_service,
     record_manual_movement,
     record_stock_receipt,
+    update_stock_count_lines,
 )
 
 
@@ -35,6 +46,11 @@ INVENTORY_VIEWERS = (
     User.ROLE_OWNER,
     User.ROLE_MANAGER,
     User.ROLE_CASHIER,
+    User.ROLE_STOCK_CLERK,
+)
+STOCK_COUNT_RECORDERS = (
+    User.ROLE_OWNER,
+    User.ROLE_MANAGER,
     User.ROLE_STOCK_CLERK,
 )
 
@@ -116,6 +132,50 @@ class StockReceiptOutput(Schema):
     created_by_id: UUID
     created_at: datetime
     items: list[StockReceiptItemOutput]
+
+
+class StockCountCreateInput(Schema):
+    branch_id: UUID
+    note: str = Field(default='', max_length=200)
+    request_id: UUID
+
+
+class StockCountItemInput(Schema):
+    product_id: UUID
+    counted_quantity: Decimal = Field(
+        ge=0,
+        max_digits=18,
+        decimal_places=6,
+    )
+
+
+class StockCountUpdateInput(Schema):
+    items: list[StockCountItemInput] = Field(min_length=1, max_length=500)
+
+
+class StockCountItemOutput(Schema):
+    line_number: int
+    product_id: UUID
+    sku: str
+    product_name: str
+    base_unit: str
+    counted_quantity: Decimal | None
+    system_quantity: Decimal | None
+    variance: Decimal | None
+    movement_id: UUID | None
+
+
+class StockCountOutput(Schema):
+    id: UUID
+    branch_id: UUID
+    status: str
+    note: str
+    request_id: UUID
+    created_by_id: UUID
+    posted_by_id: UUID | None
+    posted_at: datetime | None
+    created_at: datetime
+    items: list[StockCountItemOutput]
 
 
 def _branch_for_user(request: HttpRequest, branch_id: UUID) -> Branch:
@@ -220,6 +280,67 @@ def _stock_receipt_for_user(request: HttpRequest, receipt_id: UUID) -> StockRece
         raise HttpError(404, 'Stock receipt not found') from exc
     _branch_for_user(request, receipt.branch_id)
     return receipt
+
+
+def _stock_count_fingerprint(*, branch_id: UUID, note: str) -> str:
+    payload = {
+        'branch_id': str(branch_id),
+        'note': note,
+    }
+    return hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(',', ':')).encode()
+    ).hexdigest()
+
+
+def _stock_count_items_prefetch() -> Prefetch:
+    return Prefetch(
+        'items',
+        queryset=StockCountLine.objects.select_related(
+            'inventory_movement'
+        ).order_by('line_number'),
+    )
+
+
+def _stock_count_for_user(request: HttpRequest, count_id: UUID) -> StockCount:
+    try:
+        count = (
+            StockCount.objects.filter(business_id=request.user.business_id)
+            .prefetch_related(_stock_count_items_prefetch())
+            .get(id=count_id)
+        )
+    except StockCount.DoesNotExist as exc:
+        raise HttpError(404, 'Stock count not found') from exc
+    _branch_for_user(request, count.branch_id)
+    return count
+
+
+def _stock_count_output(count: StockCount) -> dict:
+    items = []
+    for line in count.items.all():
+        movement = getattr(line, 'inventory_movement', None)
+        items.append({
+            'line_number': line.line_number,
+            'product_id': line.product_id,
+            'sku': line.sku,
+            'product_name': line.product_name,
+            'base_unit': line.base_unit,
+            'counted_quantity': line.counted_quantity,
+            'system_quantity': line.system_quantity,
+            'variance': line.variance,
+            'movement_id': movement.id if movement is not None else None,
+        })
+    return {
+        'id': count.id,
+        'branch_id': count.branch_id,
+        'status': count.status,
+        'note': count.note,
+        'request_id': count.request_id,
+        'created_by_id': count.created_by_id,
+        'posted_by_id': count.posted_by_id,
+        'posted_at': count.posted_at,
+        'created_at': count.created_at,
+        'items': items,
+    }
 
 
 @router.get('/balances', response=list[InventoryBalanceOutput], auth=django_auth)
@@ -438,3 +559,108 @@ def create_inventory_movement(
             )
         movement = existing
     return _movement_output(movement)
+
+
+@router.post('/counts', response=StockCountOutput, auth=django_auth)
+def create_stock_count(request: HttpRequest, payload: StockCountCreateInput):
+    require_csrf_token(request)
+    require_roles(request.user, *STOCK_COUNT_RECORDERS)
+    branch = _branch_for_user(request, payload.branch_id)
+    note = payload.note.strip()
+    fingerprint = _stock_count_fingerprint(branch_id=branch.id, note=note)
+    try:
+        count = create_stock_count_draft(
+            business=request.user.business,
+            branch=branch,
+            created_by=request.user,
+            request_id=payload.request_id,
+            request_fingerprint=fingerprint,
+            note=note,
+        )
+    except (InventoryRequestConflict, InventoryRuleViolation) as exc:
+        raise HttpError(409, str(exc)) from exc
+    except IntegrityError:
+        count = StockCount.objects.filter(
+            business_id=request.user.business_id,
+            request_id=payload.request_id,
+        ).first()
+        if count is None:
+            raise
+        if count.request_fingerprint != fingerprint:
+            raise HttpError(
+                409,
+                'Request ID was already used for a different stock count',
+            )
+    return _stock_count_output(_stock_count_for_user(request, count.id))
+
+
+@router.get('/counts', response=list[StockCountOutput], auth=django_auth)
+def list_stock_counts(
+    request: HttpRequest,
+    branch_id: UUID,
+    limit: int = Query(100, ge=1, le=500),
+):
+    require_roles(request.user, *INVENTORY_VIEWERS)
+    branch = _branch_for_user(request, branch_id)
+    counts = (
+        StockCount.objects.filter(
+            business_id=request.user.business_id,
+            branch=branch,
+        )
+        .prefetch_related(_stock_count_items_prefetch())
+        .order_by('-created_at', '-id')
+    )
+    return [_stock_count_output(count) for count in counts[:limit]]
+
+
+@router.get('/counts/{count_id}', response=StockCountOutput, auth=django_auth)
+def get_stock_count(request: HttpRequest, count_id: UUID):
+    require_roles(request.user, *INVENTORY_VIEWERS)
+    return _stock_count_output(_stock_count_for_user(request, count_id))
+
+
+@router.patch('/counts/{count_id}', response=StockCountOutput, auth=django_auth)
+def update_stock_count(
+    request: HttpRequest,
+    count_id: UUID,
+    payload: StockCountUpdateInput,
+):
+    require_csrf_token(request)
+    require_roles(request.user, *STOCK_COUNT_RECORDERS)
+    _stock_count_for_user(request, count_id)
+    items: list[StockCountItemData] = [
+        {
+            'product_id': item.product_id,
+            'counted_quantity': item.counted_quantity,
+        }
+        for item in payload.items
+    ]
+    try:
+        update_stock_count_lines(
+            business=request.user.business,
+            count_id=count_id,
+            items=items,
+        )
+    except StockCount.DoesNotExist as exc:
+        raise HttpError(404, 'Stock count not found') from exc
+    except InventoryRuleViolation as exc:
+        raise HttpError(409, str(exc)) from exc
+    return _stock_count_output(_stock_count_for_user(request, count_id))
+
+
+@router.post('/counts/{count_id}/post', response=StockCountOutput, auth=django_auth)
+def post_stock_count(request: HttpRequest, count_id: UUID):
+    require_csrf_token(request)
+    require_roles(request.user, *STOCK_COUNT_RECORDERS)
+    _stock_count_for_user(request, count_id)
+    try:
+        post_stock_count_service(
+            business=request.user.business,
+            count_id=count_id,
+            posted_by=request.user,
+        )
+    except StockCount.DoesNotExist as exc:
+        raise HttpError(404, 'Stock count not found') from exc
+    except InventoryRuleViolation as exc:
+        raise HttpError(409, str(exc)) from exc
+    return _stock_count_output(_stock_count_for_user(request, count_id))

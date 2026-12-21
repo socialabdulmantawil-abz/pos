@@ -9,6 +9,8 @@ from catalog.models import Category, Product, ProductUnit, UnitCost
 from inventory.models import (
     InventoryBalance,
     InventoryMovement,
+    StockCount,
+    StockCountLine,
     StockReceipt,
     StockReceiptLine,
 )
@@ -52,6 +54,13 @@ class InventoryAPITests(TestCase):
             full_name='Cashier',
             role=User.ROLE_CASHIER,
         )
+        self.stock_clerk = User.objects.create_user(
+            employee_number='STOCK-001',
+            business=self.business,
+            pin='123456',
+            full_name='Stock Clerk',
+            role=User.ROLE_STOCK_CLERK,
+        )
         UserBranch.objects.create(
             business=self.business,
             user=self.manager,
@@ -60,6 +69,11 @@ class InventoryAPITests(TestCase):
         UserBranch.objects.create(
             business=self.business,
             user=self.cashier,
+            branch=self.branch,
+        )
+        UserBranch.objects.create(
+            business=self.business,
+            user=self.stock_clerk,
             branch=self.branch,
         )
         self.category = Category.objects.create(
@@ -462,3 +476,428 @@ class InventoryAPITests(TestCase):
         self.assertFalse(StockReceiptLine.objects.exists())
         self.assertFalse(InventoryMovement.objects.exists())
         self.assertFalse(InventoryBalance.objects.exists())
+
+    def create_stock_count(
+        self,
+        *,
+        user=None,
+        branch=None,
+        note='Monthly count',
+        request_id=None,
+    ):
+        self.client.force_login(user or self.manager)
+        return self.client.post(
+            '/api/v1/inventory/counts',
+            data={
+                'branch_id': str((branch or self.branch).id),
+                'note': note,
+                'request_id': str(request_id or uuid4()),
+            },
+            content_type='application/json',
+        )
+
+    def update_stock_count(self, count_id, items, *, user=None):
+        self.client.force_login(user or self.manager)
+        return self.client.patch(
+            f'/api/v1/inventory/counts/{count_id}',
+            data={'items': items},
+            content_type='application/json',
+        )
+
+    def post_stock_count(self, count_id, *, user=None):
+        self.client.force_login(user or self.manager)
+        return self.client.post(f'/api/v1/inventory/counts/{count_id}/post')
+
+    def test_stock_count_draft_snapshots_all_active_products_and_is_idempotent(self):
+        second_product = Product.objects.create(
+            business=self.business,
+            sku='CANNED-001',
+            name='Canned Goods',
+            category=self.category,
+            base_unit='pc',
+        )
+        Product.objects.create(
+            business=self.business,
+            sku='OLD-001',
+            name='Inactive Product',
+            category=self.category,
+            base_unit='pc',
+            is_active=False,
+        )
+        request_id = uuid4()
+        first = self.create_stock_count(
+            note='  Month-end count  ',
+            request_id=request_id,
+        )
+        retry = self.create_stock_count(
+            note='Month-end count',
+            request_id=request_id,
+        )
+        conflict = self.create_stock_count(
+            note='Different count',
+            request_id=request_id,
+        )
+
+        self.assertEqual(first.status_code, 200, first.content)
+        self.assertEqual(retry.status_code, 200, retry.content)
+        self.assertEqual(first.json()['id'], retry.json()['id'])
+        self.assertEqual(conflict.status_code, 409)
+        self.assertEqual(StockCount.objects.count(), 1)
+        self.assertEqual(StockCountLine.objects.count(), 2)
+        count_data = first.json()
+        self.assertEqual(count_data['status'], StockCount.DRAFT)
+        self.assertEqual(count_data['note'], 'Month-end count')
+        self.assertEqual(
+            [item['sku'] for item in count_data['items']],
+            ['CANNED-001', 'RICE-001'],
+        )
+        self.assertEqual(
+            [item['product_id'] for item in count_data['items']],
+            [str(second_product.id), str(self.product.id)],
+        )
+        self.assertTrue(all(
+            item['counted_quantity'] is None
+            and item['system_quantity'] is None
+            and item['variance'] is None
+            for item in count_data['items']
+        ))
+        self.assertFalse(InventoryMovement.objects.exists())
+        self.assertFalse(InventoryBalance.objects.exists())
+
+    def test_stock_count_drafts_are_edited_then_posted_as_opening_and_adjustments(self):
+        second_product = Product.objects.create(
+            business=self.business,
+            sku='CANNED-001',
+            name='Canned Goods',
+            category=self.category,
+            base_unit='pc',
+        )
+        draft = self.create_stock_count(user=self.stock_clerk, note='First count')
+        count_id = draft.json()['id']
+
+        partial = self.update_stock_count(
+            count_id,
+            [{
+                'product_id': str(self.product.id),
+                'counted_quantity': '20',
+            }],
+            user=self.stock_clerk,
+        )
+        self.assertEqual(partial.status_code, 200, partial.content)
+        incomplete_post = self.post_stock_count(count_id, user=self.stock_clerk)
+        self.assertEqual(incomplete_post.status_code, 409)
+        self.assertEqual(
+            StockCount.objects.get(id=count_id).status,
+            StockCount.DRAFT,
+        )
+        self.assertFalse(InventoryMovement.objects.exists())
+
+        complete = self.update_stock_count(
+            count_id,
+            [
+                {'product_id': str(self.product.id), 'counted_quantity': '20'},
+                {'product_id': str(second_product.id), 'counted_quantity': '7.5'},
+            ],
+            user=self.stock_clerk,
+        )
+        self.assertEqual(complete.status_code, 200, complete.content)
+        posted = self.post_stock_count(count_id, user=self.stock_clerk)
+        self.assertEqual(posted.status_code, 200, posted.content)
+        posted_data = posted.json()
+        self.assertEqual(posted_data['status'], StockCount.POSTED)
+        self.assertEqual(posted_data['posted_by_id'], str(self.stock_clerk.id))
+        self.assertIsNotNone(posted_data['posted_at'])
+        items_by_product = {
+            item['product_id']: item
+            for item in posted_data['items']
+        }
+        rice_item = items_by_product[str(self.product.id)]
+        self.assertEqual(rice_item['counted_quantity'], '20.000000')
+        self.assertEqual(rice_item['system_quantity'], '0.000000')
+        self.assertEqual(rice_item['variance'], '20.000000')
+        self.assertIsNotNone(rice_item['movement_id'])
+        canned_item = items_by_product[str(second_product.id)]
+        self.assertEqual(canned_item['counted_quantity'], '7.500000')
+        self.assertEqual(canned_item['variance'], '7.500000')
+        movements = list(InventoryMovement.objects.order_by('product__sku'))
+        self.assertEqual(len(movements), 2)
+        self.assertEqual(
+            [movement.movement_type for movement in movements],
+            [InventoryMovement.OPENING, InventoryMovement.OPENING],
+        )
+        self.assertEqual(
+            [movement.quantity_delta for movement in movements],
+            [Decimal('7.500000'), Decimal('20.000000')],
+        )
+        self.assertTrue(all(
+            movement.stock_count_line_id is not None
+            for movement in movements
+        ))
+
+        second_draft = self.create_stock_count(note='Second count')
+        second_id = second_draft.json()['id']
+        self.update_stock_count(
+            second_id,
+            [
+                {'product_id': str(self.product.id), 'counted_quantity': '20'},
+                {'product_id': str(second_product.id), 'counted_quantity': '5'},
+            ],
+        )
+        second_posted = self.post_stock_count(second_id)
+        self.assertEqual(second_posted.status_code, 200, second_posted.content)
+        second_items = {
+            item['product_id']: item
+            for item in second_posted.json()['items']
+        }
+        self.assertEqual(
+            second_items[str(self.product.id)]['system_quantity'],
+            '20.000000',
+        )
+        self.assertEqual(
+            second_items[str(self.product.id)]['variance'],
+            '0.000000',
+        )
+        self.assertIsNone(second_items[str(self.product.id)]['movement_id'])
+        self.assertEqual(
+            second_items[str(second_product.id)]['system_quantity'],
+            '7.500000',
+        )
+        self.assertEqual(
+            second_items[str(second_product.id)]['variance'],
+            '-2.500000',
+        )
+        self.assertIsNotNone(
+            second_items[str(second_product.id)]['movement_id']
+        )
+        self.assertEqual(
+            InventoryBalance.objects.get(
+                branch=self.branch,
+                product=self.product,
+            ).on_hand,
+            Decimal('20.000000'),
+        )
+        self.assertEqual(
+            InventoryBalance.objects.get(
+                branch=self.branch,
+                product=second_product,
+            ).on_hand,
+            Decimal('5.000000'),
+        )
+        adjustment = InventoryMovement.objects.get(
+            movement_type=InventoryMovement.ADJUSTMENT,
+        )
+        self.assertEqual(adjustment.quantity_delta, Decimal('-2.500000'))
+        self.assertEqual(adjustment.balance_after, Decimal('5.000000'))
+        self.assertEqual(InventoryMovement.objects.count(), 3)
+
+        repost = self.post_stock_count(second_id)
+        self.assertEqual(repost.status_code, 200, repost.content)
+        self.assertEqual(repost.json()['id'], second_id)
+        self.assertEqual(InventoryMovement.objects.count(), 3)
+        late_edit = self.update_stock_count(
+            second_id,
+            [{'product_id': str(self.product.id), 'counted_quantity': '19'}],
+        )
+        self.assertEqual(late_edit.status_code, 409)
+
+    def test_zero_first_count_records_opening_and_later_counts_adjust_stock(self):
+        draft = self.create_stock_count()
+        count_id = draft.json()['id']
+        self.update_stock_count(
+            count_id,
+            [{'product_id': str(self.product.id), 'counted_quantity': '0'}],
+        )
+        posted = self.post_stock_count(count_id)
+        self.assertEqual(posted.status_code, 200, posted.content)
+        item = posted.json()['items'][0]
+        self.assertEqual(item['system_quantity'], '0.000000')
+        self.assertEqual(item['variance'], '0.000000')
+        self.assertIsNotNone(item['movement_id'])
+        opening = InventoryMovement.objects.get()
+        self.assertEqual(opening.movement_type, InventoryMovement.OPENING)
+        self.assertEqual(opening.quantity_delta, Decimal('0.000000'))
+        self.assertEqual(
+            InventoryBalance.objects.get(
+                branch=self.branch,
+                product=self.product,
+            ).on_hand,
+            Decimal('0.000000'),
+        )
+
+        second = self.create_stock_count()
+        self.update_stock_count(
+            second.json()['id'],
+            [{'product_id': str(self.product.id), 'counted_quantity': '4.25'}],
+        )
+        second_posted = self.post_stock_count(second.json()['id'])
+        self.assertEqual(second_posted.status_code, 200, second_posted.content)
+        adjustment = InventoryMovement.objects.get(
+            movement_type=InventoryMovement.ADJUSTMENT,
+        )
+        self.assertEqual(adjustment.quantity_delta, Decimal('4.250000'))
+        self.assertEqual(adjustment.balance_after, Decimal('4.250000'))
+        self.assertEqual(
+            InventoryBalance.objects.get(
+                branch=self.branch,
+                product=self.product,
+            ).on_hand,
+            Decimal('4.250000'),
+        )
+
+    def test_stock_count_permissions_branch_assignment_and_business_isolation(self):
+        cashier_create = self.create_stock_count(user=self.cashier)
+        self.assertEqual(cashier_create.status_code, 403)
+        unassigned_clerk = User.objects.create_user(
+            employee_number='STOCK-002',
+            business=self.business,
+            pin='123456',
+            full_name='Unassigned Clerk',
+            role=User.ROLE_STOCK_CLERK,
+        )
+        unassigned_create = self.create_stock_count(user=unassigned_clerk)
+        self.assertEqual(unassigned_create.status_code, 403)
+        unassigned_branch = self.create_stock_count(
+            branch=self.other_branch,
+            user=self.manager,
+        )
+        self.assertEqual(unassigned_branch.status_code, 403)
+        self.assertFalse(StockCount.objects.exists())
+
+        owner_other_branch = self.create_stock_count(
+            branch=self.other_branch,
+            user=self.owner,
+        )
+        self.assertEqual(owner_other_branch.status_code, 200, owner_other_branch.content)
+        self.assertEqual(
+            owner_other_branch.json()['created_by_id'],
+            str(self.owner.id),
+        )
+        count_id = owner_other_branch.json()['id']
+
+        cashier_update = self.update_stock_count(
+            count_id,
+            [{'product_id': str(self.product.id), 'counted_quantity': '1'}],
+            user=self.cashier,
+        )
+        cashier_post = self.post_stock_count(count_id, user=self.cashier)
+        self.assertEqual(cashier_update.status_code, 403)
+        self.assertEqual(cashier_post.status_code, 403)
+
+        clerk_update = self.update_stock_count(
+            count_id,
+            [{'product_id': str(self.product.id), 'counted_quantity': '1'}],
+            user=self.stock_clerk,
+        )
+        clerk_post = self.post_stock_count(count_id, user=self.stock_clerk)
+        self.assertEqual(clerk_update.status_code, 403)
+        self.assertEqual(clerk_post.status_code, 403)
+
+        other_owner = User.objects.create_user(
+            employee_number='OWNER-B',
+            business=self.other_business,
+            pin='123456',
+            full_name='Other Owner',
+            role=User.ROLE_OWNER,
+        )
+        self.client.force_login(other_owner)
+        other_business_detail = self.client.get(
+            f'/api/v1/inventory/counts/{count_id}'
+        )
+        self.assertEqual(other_business_detail.status_code, 404)
+        other_business_create = self.client.post(
+            '/api/v1/inventory/counts',
+            data={
+                'branch_id': str(self.branch.id),
+                'note': 'Cross business',
+                'request_id': str(uuid4()),
+            },
+            content_type='application/json',
+        )
+        self.assertEqual(other_business_create.status_code, 404)
+
+        self.client.force_login(self.cashier)
+        cashier_other_branch = self.client.get(
+            f'/api/v1/inventory/counts/{count_id}'
+        )
+        self.assertEqual(cashier_other_branch.status_code, 403)
+
+        own_branch_count = self.create_stock_count(user=self.stock_clerk)
+        self.client.force_login(self.cashier)
+        cashier_detail = self.client.get(
+            f'/api/v1/inventory/counts/{own_branch_count.json()["id"]}'
+        )
+        self.assertEqual(cashier_detail.status_code, 200, cashier_detail.content)
+        list_response = self.client.get(
+            f'/api/v1/inventory/counts?branch_id={self.branch.id}'
+        )
+        self.assertEqual(list_response.status_code, 200)
+        self.assertEqual(len(list_response.json()), 1)
+
+    def test_stock_count_update_validation_and_atomic_base_unit_failure(self):
+        second_product = Product.objects.create(
+            business=self.business,
+            sku='CANNED-001',
+            name='Canned Goods',
+            category=self.category,
+            base_unit='pc',
+        )
+        draft = self.create_stock_count()
+        count_id = draft.json()['id']
+        other_category = Category.objects.create(
+            business=self.other_business,
+            name='Other',
+        )
+        unknown_product = Product.objects.create(
+            business=self.other_business,
+            sku='OTHER-001',
+            name='Other',
+            category=other_category,
+            base_unit='pc',
+        )
+        unknown = self.update_stock_count(
+            count_id,
+            [{'product_id': str(unknown_product.id), 'counted_quantity': '1'}],
+        )
+        duplicate = self.update_stock_count(
+            count_id,
+            [
+                {'product_id': str(self.product.id), 'counted_quantity': '1'},
+                {'product_id': str(self.product.id), 'counted_quantity': '2'},
+            ],
+        )
+        negative = self.update_stock_count(
+            count_id,
+            [{'product_id': str(self.product.id), 'counted_quantity': '-1'}],
+        )
+        self.assertEqual(unknown.status_code, 409)
+        self.assertEqual(duplicate.status_code, 409)
+        self.assertEqual(negative.status_code, 422)
+        self.assertFalse(
+            StockCountLine.objects.filter(
+                count_id=count_id,
+                counted_quantity__isnull=False,
+            ).exists()
+        )
+
+        self.update_stock_count(
+            count_id,
+            [
+                {'product_id': str(self.product.id), 'counted_quantity': '3'},
+                {'product_id': str(second_product.id), 'counted_quantity': '2'},
+            ],
+        )
+        Product.objects.filter(id=second_product.id).update(base_unit='box')
+        failed_post = self.post_stock_count(count_id)
+        self.assertEqual(failed_post.status_code, 409)
+        self.assertEqual(
+            StockCount.objects.get(id=count_id).status,
+            StockCount.DRAFT,
+        )
+        self.assertFalse(InventoryMovement.objects.exists())
+        self.assertFalse(InventoryBalance.objects.exists())
+        self.assertTrue(
+            StockCountLine.objects.filter(
+                count_id=count_id,
+                system_quantity__isnull=True,
+            ).exists()
+        )

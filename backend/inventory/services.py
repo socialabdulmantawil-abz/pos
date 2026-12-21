@@ -3,6 +3,7 @@ from typing import TypedDict
 from uuid import UUID
 
 from django.db import transaction
+from django.utils import timezone
 
 from accounts.models import User
 from catalog.models import Product, ProductUnit
@@ -12,6 +13,8 @@ from sales.models import Sale, SaleLine
 from .models import (
     InventoryBalance,
     InventoryMovement,
+    StockCount,
+    StockCountLine,
     StockReceipt,
     StockReceiptLine,
 )
@@ -27,6 +30,11 @@ class StockReceiptItemData(TypedDict):
     product_unit_id: UUID
     quantity: Decimal
     unit_cost: Decimal
+
+
+class StockCountItemData(TypedDict):
+    product_id: UUID
+    counted_quantity: Decimal
 
 
 class InventoryRuleViolation(Exception):
@@ -189,6 +197,222 @@ def record_stock_receipt(
             created_by=created_by,
         )
     return receipt
+
+
+@transaction.atomic
+def create_stock_count_draft(
+    *,
+    business: Business,
+    branch: Branch,
+    created_by: User,
+    request_id: UUID,
+    request_fingerprint: str,
+    note: str,
+) -> StockCount:
+    existing = StockCount.objects.filter(
+        business=business,
+        request_id=request_id,
+    ).first()
+    if existing is not None:
+        if existing.request_fingerprint != request_fingerprint:
+            raise InventoryRequestConflict(
+                'Request ID was already used for a different stock count'
+            )
+        return existing
+
+    products = list(
+        Product.objects.filter(
+            business=business,
+            is_active=True,
+        ).order_by('sku', 'id')
+    )
+    if not products:
+        raise InventoryRuleViolation('There are no active products to count')
+
+    count = StockCount.objects.create(
+        business=business,
+        branch=branch,
+        note=note,
+        request_id=request_id,
+        request_fingerprint=request_fingerprint,
+        created_by=created_by,
+    )
+    StockCountLine.objects.bulk_create(
+        [
+            StockCountLine(
+                business=business,
+                count=count,
+                product=product,
+                line_number=line_number,
+                sku=product.sku,
+                product_name=product.name,
+                base_unit=product.base_unit,
+            )
+            for line_number, product in enumerate(products, start=1)
+        ]
+    )
+    return count
+
+
+@transaction.atomic
+def update_stock_count_lines(
+    *,
+    business: Business,
+    count_id: UUID,
+    items: list[StockCountItemData],
+) -> StockCount:
+    count = StockCount.objects.select_for_update().get(
+        id=count_id,
+        business=business,
+    )
+    if count.status != StockCount.DRAFT:
+        raise InventoryRuleViolation('Only draft stock counts can be edited')
+
+    product_ids = [item['product_id'] for item in items]
+    if len(set(product_ids)) != len(product_ids):
+        raise InventoryRuleViolation(
+            'A product can only appear once in a stock count update'
+        )
+
+    lines = {
+        line.product_id: line
+        for line in StockCountLine.objects.select_for_update().filter(
+            count=count,
+        )
+    }
+    if any(product_id not in lines for product_id in product_ids):
+        raise InventoryRuleViolation(
+            'One or more products are not part of this stock count'
+        )
+
+    for item in items:
+        counted_quantity = item['counted_quantity']
+        if counted_quantity < 0:
+            raise InventoryRuleViolation('Counted quantity cannot be negative')
+        if counted_quantity > MAX_INVENTORY_QUANTITY:
+            raise InventoryRuleViolation('Counted quantity exceeds inventory limits')
+        line = lines[item['product_id']]
+        line.counted_quantity = counted_quantity.quantize(BASE_QUANTITY_PRECISION)
+        line.save(update_fields=['counted_quantity', 'updated_at'])
+    return count
+
+
+@transaction.atomic
+def post_stock_count(
+    *,
+    business: Business,
+    count_id: UUID,
+    posted_by: User,
+) -> StockCount:
+    count = (
+        StockCount.objects.select_for_update()
+        .select_related('branch')
+        .get(id=count_id, business=business)
+    )
+    if count.status == StockCount.POSTED:
+        return count
+
+    lines = list(
+        StockCountLine.objects.select_for_update()
+        .filter(count=count)
+        .order_by('line_number')
+    )
+    if not lines:
+        raise InventoryRuleViolation('Stock count has no products to post')
+    if any(line.counted_quantity is None for line in lines):
+        raise InventoryRuleViolation(
+            'All active products must be counted before posting'
+        )
+
+    product_ids = {line.product_id for line in lines}
+    products = {
+        product.id: product
+        for product in Product.objects.select_for_update()
+        .filter(
+            business=business,
+            id__in=product_ids,
+        )
+        .order_by('id')
+    }
+    if len(products) != len(product_ids):
+        raise InventoryRuleViolation(
+            'One or more products were not found in this business'
+        )
+    for line in lines:
+        if products[line.product_id].base_unit != line.base_unit:
+            raise InventoryRuleViolation(
+                'Product base unit changed after the stock count was drafted'
+            )
+
+    balances = {
+        balance.product_id: balance
+        for balance in InventoryBalance.objects.select_for_update()
+        .filter(
+            business=business,
+            branch=count.branch,
+            product_id__in=product_ids,
+        )
+        .order_by('product_id')
+    }
+    for product_id in sorted(product_ids):
+        if product_id not in balances:
+            product = products[product_id]
+            balance, _ = InventoryBalance.objects.get_or_create(
+                business=business,
+                branch=count.branch,
+                product=product,
+                defaults={'base_unit': product.base_unit},
+            )
+            balances[product_id] = InventoryBalance.objects.select_for_update().get(
+                id=balance.id
+            )
+
+    for line in lines:
+        product = products[line.product_id]
+        balance = balances[product.id]
+        if balance.base_unit != product.base_unit:
+            raise InventoryRuleViolation(
+                'Product base unit changed after inventory was initialized'
+            )
+        counted_quantity = line.counted_quantity
+        if InventoryMovement.objects.filter(balance=balance).exists():
+            movement_type = InventoryMovement.ADJUSTMENT
+            system_quantity = balance.on_hand
+            variance = (counted_quantity - system_quantity).quantize(
+                BASE_QUANTITY_PRECISION
+            )
+        else:
+            movement_type = InventoryMovement.OPENING
+            system_quantity = Decimal('0.000000')
+            variance = counted_quantity
+
+        line.system_quantity = system_quantity
+        line.variance = variance
+        line.save(update_fields=['system_quantity', 'variance', 'updated_at'])
+
+        if movement_type == InventoryMovement.OPENING or variance != 0:
+            balance.on_hand = counted_quantity
+            balance.save(update_fields=['on_hand', 'updated_at'])
+            InventoryMovement.objects.create(
+                business=business,
+                balance=balance,
+                branch=count.branch,
+                product=product,
+                movement_type=movement_type,
+                quantity_delta=variance,
+                balance_after=counted_quantity,
+                base_unit=product.base_unit,
+                reason=f'Stock count {count.id}',
+                request_id=line.id,
+                stock_count_line=line,
+                created_by=posted_by,
+            )
+
+    count.status = StockCount.POSTED
+    count.posted_by = posted_by
+    count.posted_at = timezone.now()
+    count.save(update_fields=['status', 'posted_by', 'posted_at', 'updated_at'])
+    return count
 
 
 def _check_request_matches(
