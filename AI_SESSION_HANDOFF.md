@@ -2,6 +2,20 @@
 
 Add the newest entry at the top.
 
+## 2026-12-13: stock-receiving migration applied
+
+- **Done:** Confirmed the stock-receiving backend was merged in PR #15. Tested
+  `inventory.0003_stockreceipt_stockreceiptline_and_more` on a disposable
+  branch cloned from Neon production, then applied it to production after
+  explicit approval using a direct connection. Verified the migration is
+  recorded, both receipt tables exist, the receipt table is empty, and the
+  existing 50 products remain.
+- **Problems:** None. The disposable migration-test branch was deleted after
+  validation with owner approval.
+- **Next:** Record stock only from actual receiving documents or a verified
+  physical count. The receiving API has no UI; transfers, counts, and expiry
+  tracking remain follow-up work.
+
 ## 2026-12-13: stock-receiving API
 
 - **Done:** Implemented `POST /api/v1/inventory/receipts` and receipt
