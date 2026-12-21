@@ -2,6 +2,22 @@
 
 Add the newest entry at the top.
 
+## 2026-12-21: stock-count migration applied
+
+- **Done:** Merged PR #17 and applied `inventory.0004_stock_counts` to Neon
+  production after explicit approval. Tested the migration on disposable
+  production-derived branch `stock-count-migration-test-20261221`, created
+  snapshot `pre-stock-count-migration-20261221`, and deleted the disposable
+  branch after validation. Production now records migration 0004 as applied,
+  retains 50 products, and has zero stock-count records.
+- **Validation:** The disposable branch migration completed successfully;
+  `showmigrations inventory` reports 0004 applied; the 16 inventory tests pass
+  against in-memory SQLite; and production still contains 50 products with
+  zero stock counts and count lines.
+- **Problems:** There is no stock-count UI yet.
+- **Next:** Implement stock transfers and expiry tracking (expiry rules remain
+  deferred until owner confirmation).
+
 ## 2026-12-21: stock counts API
 
 - **Done:** Implemented draft/edit/post stock counts on `phase3/stock-counts`:
