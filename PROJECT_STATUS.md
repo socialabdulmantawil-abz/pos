@@ -2,9 +2,15 @@
 
 **Current phase:** Month 3: Inventory operations (stock counts implemented and
 migration applied)
-**Last updated:** 2026-12-21
+**Last updated:** 2026-12-22
 
 ## Progress
+
+- Employee 201 file management is implemented locally: onboarding drafts,
+  profile validation, HR/owner-only access, optional private documents,
+  redacted audit metadata, profile completion, separate POS access controls,
+  and employee profile/edit views. Migration `accounts.0003` is applied to the
+  configured Neon database.
 
 - Login, logout, PIN change, lockout, expired-lock reset, and CSRF-protected
   session endpoints are implemented.

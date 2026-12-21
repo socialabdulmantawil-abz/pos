@@ -59,6 +59,11 @@ def list_branches(request: HttpRequest):
     return branches.order_by('code')
 
 
+@router.get('', response=list[BranchOutput], auth=django_auth)
+def list_branches_without_slash(request: HttpRequest):
+    return list_branches(request)
+
+
 @router.post('/', response=BranchOutput, auth=django_auth)
 def create_branch(request: HttpRequest, payload: BranchCreateInput):
     require_csrf_token(request)

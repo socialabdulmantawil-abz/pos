@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from django.db import IntegrityError, transaction
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 
 from accounts.models import User
@@ -75,6 +75,42 @@ class AuthenticationAPITests(TestCase):
         self.assertTrue(response.json()['must_change_pin'])
         self.assertIn('_auth_user_id', self.client.session)
 
+    def test_login_without_business_code_uses_employee_number(self):
+        response = self.client.post(
+            '/api/v1/auth/login',
+            data={
+                'employee_number': 'EMP-001',
+                'pin': '123456',
+            },
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['employee_number'], 'EMP-001')
+        self.assertIn('_auth_user_id', self.client.session)
+
+    def test_login_without_business_code_disambiguates_shared_number_by_pin(self):
+        second_business = Business.objects.create(code='STORE-B', name='Store B')
+        User.objects.create_user(
+            employee_number='EMP-001',
+            business=second_business,
+            pin='654321',
+            full_name='Second Employee',
+            role=User.ROLE_CASHIER,
+        )
+
+        response = self.client.post(
+            '/api/v1/auth/login',
+            data={
+                'employee_number': 'EMP-001',
+                'pin': '654321',
+            },
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['full_name'], 'Second Employee')
+
     def test_login_rejects_an_employee_number_from_another_business(self):
         response = self.login(business_code='OTHER')
 
@@ -110,6 +146,20 @@ class AuthenticationAPITests(TestCase):
         self.user.refresh_from_db()
         self.assertEqual(self.user.failed_attempts, 1)
         self.assertIsNone(self.user.locked_until)
+
+    def test_current_user_endpoint_requires_login(self):
+        response = self.client.get('/api/v1/auth/me')
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_current_user_endpoint_returns_signed_in_employee(self):
+        self.login()
+
+        response = self.client.get('/api/v1/auth/me')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['employee_number'], 'EMP-001')
+        self.assertEqual(response.json()['full_name'], 'Test Employee')
 
     def test_change_pin_preserves_current_session_and_clears_first_change_flag(self):
         self.login()
@@ -167,6 +217,24 @@ class AuthenticationAPITests(TestCase):
             data=payload,
             content_type='application/json',
             HTTP_X_CSRFTOKEN=csrf_token,
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+    @override_settings(CSRF_TRUSTED_ORIGINS=['http://localhost:3000'])
+    def test_login_accepts_csrf_request_from_trusted_frontend_origin(self):
+        client = Client(enforce_csrf_checks=True)
+        csrf_token = client.get('/api/v1/auth/csrf').json()['csrf_token']
+        response = client.post(
+            '/api/v1/auth/login',
+            data={
+                'business_code': 'STORE-A',
+                'employee_number': 'EMP-001',
+                'pin': '123456',
+            },
+            content_type='application/json',
+            HTTP_X_CSRFTOKEN=csrf_token,
+            HTTP_ORIGIN='http://localhost:3000',
         )
 
         self.assertEqual(response.status_code, 200)
@@ -273,6 +341,46 @@ class EmployeeAPITests(TestCase):
             HTTP_X_CSRFTOKEN=csrf_token,
         )
         self.assertEqual(response.status_code, 200)
+
+    def test_employee_creation_generates_role_prefixed_employee_number(self):
+        self.client.force_login(self.hr)
+
+        first_response = self.client.post(
+            '/api/v1/employees/',
+            data={
+                'full_name': 'New Manager',
+                'role': User.ROLE_MANAGER,
+                'pin': '654321',
+                'branch_ids': [str(self.branch.id)],
+            },
+            content_type='application/json',
+        )
+        second_response = self.client.post(
+            '/api/v1/employees/',
+            data={
+                'full_name': 'Another Manager',
+                'role': User.ROLE_MANAGER,
+                'pin': '654321',
+                'branch_ids': [],
+            },
+            content_type='application/json',
+        )
+        cashier_response = self.client.post(
+            '/api/v1/employees/',
+            data={
+                'full_name': 'New Cashier',
+                'role': User.ROLE_CASHIER,
+                'pin': '654321',
+                'branch_ids': [],
+            },
+            content_type='application/json',
+        )
+
+        self.assertEqual(first_response.status_code, 200)
+        self.assertEqual(first_response.json()['employee_number'], 'MGR-0001')
+        self.assertEqual(second_response.json()['employee_number'], 'MGR-0002')
+        # setUp already contains CASH-001.
+        self.assertEqual(cashier_response.json()['employee_number'], 'CASH-0002')
 
     def test_employee_management_is_limited_to_owner_and_hr(self):
         self.client.force_login(self.cashier)

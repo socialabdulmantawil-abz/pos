@@ -457,6 +457,30 @@ def create_sale(request: HttpRequest, payload: SaleInput):
     )
 
 
+@router.get('', response=list[SaleOutput], auth=django_auth)
+def list_sales(request: HttpRequest):
+    require_roles(request.user, *SALE_ROLES)
+    sales = Sale.objects.filter(
+        business_id=request.user.business_id,
+    ).select_related(
+        'business',
+        'branch',
+        'cashier',
+    ).prefetch_related(
+        'items',
+        'payments',
+    )
+
+    if request.user.role != User.ROLE_OWNER:
+        assigned_branch_ids = UserBranch.objects.filter(
+            business_id=request.user.business_id,
+            user=request.user,
+        ).values_list('branch_id', flat=True)
+        sales = sales.filter(branch_id__in=assigned_branch_ids)
+
+    return [_sale_output(sale) for sale in sales.order_by('-sold_at')[:100]]
+
+
 @router.post('/sync', response=SaleOutput, auth=django_auth)
 def sync_offline_sale(request: HttpRequest, payload: OfflineSaleInput):
     require_csrf_token(request)

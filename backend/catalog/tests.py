@@ -9,7 +9,14 @@ from django.utils import timezone
 
 from accounts.models import User, UserBranch
 from catalog.credit import has_paid_required_utang, increased_utang_limit
-from catalog.models import Barcode, Category, Price, Product, ProductUnit
+from catalog.models import (
+    Barcode,
+    Category,
+    Price,
+    Product,
+    ProductUnit,
+    UnitCost,
+)
 from organizations.models import Branch, Business
 from inventory.models import InventoryBalance, InventoryMovement
 from sales.models import DiscountUsage, Sale
@@ -96,6 +103,82 @@ class CatalogAPITests(TestCase):
             base_unit='kg',
             sold_by_weight=True,
         )
+
+    def test_product_list_returns_table_fields(self):
+        product = self.create_product()
+        base_unit = ProductUnit.objects.create(
+            business=self.business,
+            product=product,
+            name='kg',
+            factor=Decimal('1'),
+            is_base=True,
+        )
+        case_unit = ProductUnit.objects.create(
+            business=self.business,
+            product=product,
+            name='sack',
+            factor=Decimal('25'),
+            is_base=False,
+        )
+        Barcode.objects.create(
+            business=self.business,
+            product_unit=base_unit,
+            code='480000000001',
+        )
+        now = timezone.now()
+        Price.objects.create(
+            business=self.business,
+            product_unit=base_unit,
+            tier=Price.RETAIL,
+            min_qty=Decimal('1'),
+            amount=Decimal('85.50'),
+            effective_from=now,
+            created_by=self.owner,
+        )
+        Price.objects.create(
+            business=self.business,
+            product_unit=base_unit,
+            tier=Price.WHOLESALE,
+            min_qty=Decimal('25'),
+            amount=Decimal('80.00'),
+            effective_from=now,
+            created_by=self.owner,
+        )
+        Price.objects.create(
+            business=self.business,
+            product_unit=case_unit,
+            tier=Price.RETAIL,
+            min_qty=Decimal('1'),
+            amount=Decimal('2000.00'),
+            effective_from=now,
+            created_by=self.owner,
+        )
+        UnitCost.objects.create(
+            business=self.business,
+            product=product,
+            amount=Decimal('75.0000'),
+            effective_from=now,
+            created_by=self.owner,
+        )
+        self.client.force_login(self.owner)
+
+        response = self.client.get('/api/v1/products')
+
+        self.assertEqual(response.status_code, 200)
+        row = response.json()[0]
+        self.assertEqual(row['sku'], 'SKU-001')
+        self.assertEqual(row['name'], 'Rice')
+        self.assertEqual(row['category'], 'Groceries')
+        self.assertEqual(row['barcode'], '480000000001')
+        self.assertEqual(row['cost'], '75.0000')
+        self.assertEqual(row['retail_price'], '85.50')
+        self.assertEqual(row['wholesale_min_qty'], '25.000')
+        self.assertEqual(row['wholesale_price'], '80.00')
+        self.assertEqual(row['case_name'], 'sack')
+        self.assertEqual(row['case_factor'], '25.000')
+        self.assertEqual(row['case_retail_price'], '2000.00')
+        self.assertEqual(row['discount_type'], 'none')
+        self.assertEqual(row['vat_status'], 'vatable')
 
     def test_owner_can_create_category_and_duplicate_is_rejected(self):
         self.client.force_login(self.owner)
@@ -792,6 +875,10 @@ class CheckoutCoreAPITests(TestCase):
         detail = self.client.get(f'/api/v1/sales/{sale.id}')
         self.assertEqual(detail.status_code, 200, detail.content)
         self.assertEqual(detail.json()['items'][0]['product_name'], 'Rice')
+
+        listing = self.client.get('/api/v1/sales')
+        self.assertEqual(listing.status_code, 200, listing.content)
+        self.assertEqual(listing.json()[0]['receipt_number'], str(sale.request_id))
 
     def test_cash_sale_deducts_stock_using_snapshotted_unit_factor(self):
         case_unit = ProductUnit.objects.create(
