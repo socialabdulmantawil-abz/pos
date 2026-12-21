@@ -2,6 +2,44 @@
 
 Add the newest entry at the top.
 
+## 2026-12-22: product catalog CRUD UI
+
+- **Done:** Added a guided three-step product form styled after Employee 201
+  onboarding, category selection, core details, package/barcode, pricing,
+  cost, VAT/discount and active state. Added product detail/edit/duplicate
+  routes, a New product table action, and activate/deactivate actions. The new
+  atomic catalog API writes the product, base/case units, barcode, prices and
+  cost versions in one transaction. Historical price and cost records are
+  appended only when values change; product deactivation preserves history.
+- **Validation:** Django system/migration checks, TypeScript, ESLint, and
+  `git diff --check` passed. No model migration is needed. Automated tests were
+  not run.
+- **Problems:** Price changes are restricted by existing price permissions;
+  cost changes are owner-only. Product case conversion updates retain the
+  existing unit record and price history.
+- **Next:** Review the product workflows in the signed-in UI and commit/push
+  this coherent change on `phase5/product-crud-ui`.
+
+## 2026-12-22: Employee 201 file module
+
+- **Done:** Added business-scoped employee profiles, draft onboarding,
+  Philippine contact/government number format checks, HR/owner-only profile and
+  document APIs, redacted field-name audit history, private DB-backed document
+  uploads, profile completion, separate POS access editing, and employee
+  list/profile/edit UI. The HR “Onboard employee” button opens the 201 form.
+  Ending employment disables the POS account. After owner approval, migration
+  `accounts.0003` was applied to configured Neon `neondb`.
+- **Validation:** `manage.py check`, `makemigrations --check --dry-run`, and
+  TypeScript `tsc --noEmit`, ESLint, and `git diff --check` passed. Migration
+  state shows 0003 applied; employee profile relation query succeeded for the
+  current records. Unauthenticated list request returns 401 as expected.
+- **Problems:** The privacy notice refers to the business's designated privacy
+  contact and retention schedule, which the business must configure. Profile
+  and document access are restricted in the app; profile fields are not
+  separately encrypted by this feature.
+- **Next:** Reload the employee page and verify onboarding through the signed-in
+  UI. Automated test suite was not run.
+
 ## 2026-12-21: stock-count migration applied
 
 - **Done:** Merged PR #17 and applied `inventory.0004_stock_counts` to Neon

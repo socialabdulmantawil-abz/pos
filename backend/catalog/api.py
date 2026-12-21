@@ -46,6 +46,17 @@ class ProductInput(Schema):
     is_active: bool = True
 
 
+class ProductCatalogInput(ProductInput):
+    barcode: str = ''
+    cost: Decimal | None = Field(default=None, ge=0)
+    retail_price: Decimal | None = Field(default=None, gt=0)
+    wholesale_min_qty: Decimal | None = Field(default=None, gt=0)
+    wholesale_price: Decimal | None = Field(default=None, gt=0)
+    case_name: str = Field(default='', max_length=100)
+    case_factor: Decimal | None = Field(default=None, gt=0)
+    case_retail_price: Decimal | None = Field(default=None, gt=0)
+
+
 class ProductOutput(Schema):
     id: UUID
     sku: str
@@ -56,6 +67,28 @@ class ProductOutput(Schema):
     sold_by_weight: bool
     vat_status: str
     discount_type: str
+    is_active: bool
+
+
+class ProductListOutput(Schema):
+    id: UUID
+    sku: str
+    name: str
+    name_fil: str
+    category: str
+    category_id: UUID
+    base_unit: str
+    barcode: str
+    cost: Decimal | None
+    retail_price: Decimal | None
+    wholesale_min_qty: Decimal | None
+    wholesale_price: Decimal | None
+    case_name: str
+    case_factor: Decimal | None
+    case_retail_price: Decimal | None
+    discount_type: str
+    vat_status: str
+    sold_by_weight: bool
     is_active: bool
 
 
@@ -201,9 +234,111 @@ def create_category(request: HttpRequest, payload: CategoryInput):
     )
 
 
-@router.get('/products', response=list[ProductOutput], auth=django_auth)
+def _product_list_rows(
+    business_id: UUID,
+    products: list[Product],
+) -> list[dict]:
+    product_ids = [product.id for product in products]
+    now = timezone.now()
+    units = list(
+        ProductUnit.objects.filter(
+            business_id=business_id,
+            product_id__in=product_ids,
+        ).order_by('-is_base', 'created_at', 'id')
+    )
+    base_units = {}
+    case_units = {}
+    product_units = {}
+    for unit in units:
+        product_units.setdefault(unit.product_id, []).append(unit)
+        if unit.is_base:
+            base_units[unit.product_id] = unit
+        elif unit.product_id not in case_units:
+            case_units[unit.product_id] = unit
+
+    unit_ids = [unit.id for unit in units]
+    barcode_by_unit = {}
+    for barcode in Barcode.objects.filter(
+        business_id=business_id,
+        product_unit_id__in=unit_ids,
+    ).order_by('created_at', 'id'):
+        barcode_by_unit.setdefault(barcode.product_unit_id, barcode.code)
+
+    retail_by_unit = {}
+    wholesale_by_unit = {}
+    prices = Price.objects.filter(
+        business_id=business_id,
+        product_unit_id__in=unit_ids,
+        branch__isnull=True,
+        effective_from__lte=now,
+    ).order_by('-effective_from', '-id')
+    for price in prices:
+        if price.tier == Price.RETAIL:
+            retail_by_unit.setdefault(price.product_unit_id, price)
+        elif price.tier == Price.WHOLESALE:
+            wholesale_by_unit.setdefault(price.product_unit_id, price)
+
+    cost_by_product = {}
+    for cost in UnitCost.objects.filter(
+        business_id=business_id,
+        product_id__in=product_ids,
+        effective_from__lte=now,
+    ).order_by('-effective_from', '-id'):
+        cost_by_product.setdefault(cost.product_id, cost)
+
+    rows = []
+    for product in products:
+        base_unit = base_units.get(product.id)
+        case_unit = case_units.get(product.id)
+        barcode = ''
+        if base_unit and base_unit.id in barcode_by_unit:
+            barcode = barcode_by_unit[base_unit.id]
+        else:
+            for unit in product_units.get(product.id, []):
+                if unit.id in barcode_by_unit:
+                    barcode = barcode_by_unit[unit.id]
+                    break
+        retail = retail_by_unit.get(base_unit.id) if base_unit else None
+        wholesale = wholesale_by_unit.get(base_unit.id) if base_unit else None
+        case_retail = (
+            retail_by_unit.get(case_unit.id) if case_unit else None
+        )
+        cost = cost_by_product.get(product.id)
+        rows.append(
+            {
+                'id': product.id,
+                'sku': product.sku,
+                'name': product.name,
+                'name_fil': product.name_fil,
+                'category': product.category.name,
+                'category_id': product.category_id,
+                'base_unit': product.base_unit,
+                'barcode': barcode,
+                'cost': cost.amount if cost else None,
+                'retail_price': retail.amount if retail else None,
+                'wholesale_min_qty': (
+                    wholesale.min_qty if wholesale else None
+                ),
+                'wholesale_price': wholesale.amount if wholesale else None,
+                'case_name': case_unit.name if case_unit else '',
+                'case_factor': case_unit.factor if case_unit else None,
+                'case_retail_price': (
+                    case_retail.amount if case_retail else None
+                ),
+                'discount_type': product.discount_type,
+                'vat_status': product.vat_status,
+                'sold_by_weight': product.sold_by_weight,
+                'is_active': product.is_active,
+            }
+        )
+    return rows
+
+
+@router.get('/products', response=list[ProductListOutput], auth=django_auth)
 def list_products(request: HttpRequest, filters: Query[ProductListFilters]):
-    products = Product.objects.filter(business_id=request.user.business_id)
+    products = Product.objects.filter(
+        business_id=request.user.business_id,
+    ).select_related('category')
     if filters.search:
         products = products.filter(
             models.Q(sku__icontains=filters.search)
@@ -211,7 +346,195 @@ def list_products(request: HttpRequest, filters: Query[ProductListFilters]):
             | models.Q(name_fil__icontains=filters.search)
             | models.Q(units__barcodes__code__icontains=filters.search)
         ).distinct()
-    return products.order_by('sku')[filters.offset:filters.offset + filters.limit]
+    page = list(
+        products.order_by('sku')[filters.offset:filters.offset + filters.limit]
+    )
+    return _product_list_rows(request.user.business_id, page)
+
+
+def _save_product_catalog(request: HttpRequest, payload: ProductCatalogInput, product: Product | None = None):
+    _validate_product_choices(payload)
+    if bool(payload.case_name) != bool(payload.case_factor):
+        raise HttpError(400, 'Case name and case quantity are required together')
+    if payload.wholesale_price is not None and payload.wholesale_min_qty not in (None, Decimal('25')):
+        raise HttpError(400, 'Wholesale minimum quantity must be 25')
+    if payload.case_retail_price is not None and not payload.case_name and product is None:
+        raise HttpError(400, 'Add a case name and quantity for the case retail price')
+
+    payload.sku = payload.sku.strip().upper()
+    payload.name = payload.name.strip().upper()
+    payload.name_fil = payload.name_fil.strip().upper()
+    payload.base_unit = payload.base_unit.strip().lower()
+    payload.case_name = payload.case_name.strip().upper()
+    payload.barcode = payload.barcode.strip()
+    if not payload.sku or not payload.name or not payload.base_unit:
+        raise HttpError(400, 'SKU, product name, and base unit are required')
+    if request.user.role == User.ROLE_STOCK_CLERK and payload.discount_type != Product.DISCOUNT_NONE:
+        raise HttpError(403, 'Only owners and managers may configure discounts')
+
+    category = _category_for_business(payload.category_id, request.user.business_id)
+    old_values = _product_list_rows(request.user.business_id, [product])[0] if product else None
+    prices_changed = any(
+        value is not None and (old_values is None or value != old_values[field])
+        for value, field in (
+            (payload.retail_price, 'retail_price'),
+            (payload.wholesale_price, 'wholesale_price'),
+            (payload.case_retail_price, 'case_retail_price'),
+        )
+    )
+    cost_changed = payload.cost is not None and (old_values is None or payload.cost != old_values['cost'])
+    if prices_changed and not _can_change_prices(request.user):
+        raise HttpError(403, 'You are not authorized to change prices')
+    if cost_changed and request.user.role != User.ROLE_OWNER:
+        raise HttpError(403, 'Only owners may configure product costs')
+
+    if Product.objects.filter(business_id=request.user.business_id, sku__iexact=payload.sku).exclude(
+        id=product.id if product else None
+    ).exists():
+        raise HttpError(409, 'SKU already exists')
+
+    if product is None:
+        product = Product.objects.create(
+            business=request.user.business,
+            sku=payload.sku,
+            name=payload.name,
+            name_fil=payload.name_fil,
+            category=category,
+            base_unit=payload.base_unit,
+            sold_by_weight=payload.sold_by_weight,
+            vat_status=payload.vat_status,
+            discount_type=payload.discount_type,
+            is_active=payload.is_active,
+        )
+    else:
+        if request.user.role == User.ROLE_STOCK_CLERK and payload.discount_type != product.discount_type:
+            raise HttpError(403, 'Only owners and managers may configure discounts')
+        if product.base_unit != payload.base_unit:
+            from inventory.models import InventoryBalance
+
+            if InventoryBalance.objects.filter(product=product).exists():
+                raise HttpError(409, 'Product base unit cannot change after inventory is initialized')
+        product.sku = payload.sku
+        product.name = payload.name
+        product.name_fil = payload.name_fil
+        product.category = category
+        product.base_unit = payload.base_unit
+        product.sold_by_weight = payload.sold_by_weight
+        product.vat_status = payload.vat_status
+        product.discount_type = payload.discount_type
+        product.is_active = payload.is_active
+        product.save()
+
+    base_unit, _ = ProductUnit.objects.get_or_create(
+        business=request.user.business,
+        product=product,
+        is_base=True,
+        defaults={'name': payload.base_unit, 'factor': Decimal('1')},
+    )
+    if base_unit.name != payload.base_unit:
+        base_unit.name = payload.base_unit
+        base_unit.factor = Decimal('1')
+        base_unit.save(update_fields=['name', 'factor', 'updated_at'])
+
+    barcode = Barcode.objects.filter(
+        business_id=request.user.business_id,
+        product_unit=base_unit,
+    ).order_by('created_at', 'id').first()
+    if payload.barcode:
+        if Barcode.objects.filter(business_id=request.user.business_id, code=payload.barcode).exclude(
+            id=barcode.id if barcode else None
+        ).exists():
+            raise HttpError(409, 'Barcode already exists')
+        if barcode:
+            barcode.code = payload.barcode
+            barcode.save(update_fields=['code', 'updated_at'])
+        else:
+            Barcode.objects.create(business=request.user.business, product_unit=base_unit, code=payload.barcode)
+    elif barcode and old_values is not None:
+        barcode.delete()
+
+    case_unit = ProductUnit.objects.filter(
+        business_id=request.user.business_id,
+        product=product,
+        is_base=False,
+    ).order_by('created_at', 'id').first()
+    if payload.case_name:
+        if case_unit:
+            if ProductUnit.objects.filter(product=product, name__iexact=payload.case_name).exclude(id=case_unit.id).exists():
+                raise HttpError(409, 'Case unit name already exists')
+            case_unit.name = payload.case_name
+            case_unit.factor = payload.case_factor
+            case_unit.save(update_fields=['name', 'factor', 'updated_at'])
+        else:
+            case_unit = ProductUnit.objects.create(
+                business=request.user.business,
+                product=product,
+                name=payload.case_name,
+                factor=payload.case_factor,
+                is_base=False,
+            )
+
+    now = timezone.now()
+    for unit, tier, amount, minimum in (
+        (base_unit, Price.RETAIL, payload.retail_price, Decimal('1')),
+        (base_unit, Price.WHOLESALE, payload.wholesale_price, Decimal('25')),
+        (case_unit, Price.RETAIL, payload.case_retail_price, Decimal('1')),
+    ):
+        if unit is None or amount is None:
+            continue
+        current_price = Price.objects.filter(
+            business_id=request.user.business_id,
+            product_unit=unit,
+            branch__isnull=True,
+            tier=tier,
+            min_qty=minimum,
+            effective_from__lte=now,
+        ).order_by('-effective_from', '-id').first()
+        if current_price is None or current_price.amount != amount:
+            Price.objects.create(
+                business=request.user.business,
+                product_unit=unit,
+                branch=None,
+                tier=tier,
+                min_qty=minimum,
+                amount=amount,
+                effective_from=now,
+                created_by=request.user,
+            )
+
+    if payload.cost is not None:
+        current_cost = UnitCost.objects.filter(
+            business_id=request.user.business_id,
+            product=product,
+            effective_from__lte=now,
+        ).order_by('-effective_from', '-id').first()
+        if current_cost is None or current_cost.amount != payload.cost:
+            UnitCost.objects.create(
+                business=request.user.business,
+                product=product,
+                amount=payload.cost,
+                effective_from=now,
+                created_by=request.user,
+            )
+
+    return _product_list_rows(request.user.business_id, [product])[0]
+
+
+@router.post('/products/catalog', response=ProductListOutput, auth=django_auth)
+@transaction.atomic
+def create_product_catalog(request: HttpRequest, payload: ProductCatalogInput):
+    require_csrf_token(request)
+    require_roles(request.user, *PRODUCT_EDITORS)
+    return _save_product_catalog(request, payload)
+
+
+@router.patch('/products/{product_id}/catalog', response=ProductListOutput, auth=django_auth)
+@transaction.atomic
+def update_product_catalog(request: HttpRequest, product_id: UUID, payload: ProductCatalogInput):
+    require_csrf_token(request)
+    require_roles(request.user, *PRODUCT_EDITORS)
+    product = _product_for_business(product_id, request.user.business_id)
+    return _save_product_catalog(request, payload, product)
 
 
 @router.post('/products', response=ProductOutput, auth=django_auth)

@@ -95,4 +95,81 @@ class UserBranch(BusinessModel):
             ),
         ]
 
+
+class EmployeeProfile(BusinessModel):
+    STATUS_ONBOARDING = 'onboarding'
+    STATUS_ACTIVE = 'active'
+    STATUS_ON_LEAVE = 'on_leave'
+    STATUS_TERMINATED = 'terminated'
+    STATUS_CHOICES = [
+        (STATUS_ONBOARDING, 'Onboarding'),
+        (STATUS_ACTIVE, 'Active'),
+        (STATUS_ON_LEAVE, 'On leave'),
+        (STATUS_TERMINATED, 'Terminated'),
+    ]
+
+    user = models.OneToOneField(
+        User,
+        on_delete=models.PROTECT,
+        related_name='employee_profile',
+    )
+    date_of_birth = models.DateField(null=True, blank=True)
+    present_address = models.TextField(blank=True)
+    permanent_address = models.TextField(blank=True)
+    mobile_number = models.CharField(max_length=20, blank=True)
+    email_address = models.EmailField(blank=True)
+    government_id_type = models.CharField(max_length=80, blank=True)
+    government_id_number = models.CharField(max_length=80, blank=True)
+    emergency_contact_name = models.CharField(max_length=200, blank=True)
+    emergency_contact_relationship = models.CharField(max_length=100, blank=True)
+    emergency_contact_number = models.CharField(max_length=20, blank=True)
+    sss_number = models.CharField(max_length=20, blank=True)
+    philhealth_number = models.CharField(max_length=20, blank=True)
+    pagibig_mid_number = models.CharField(max_length=20, blank=True)
+    bir_tin = models.CharField(max_length=20, blank=True)
+    position = models.CharField(max_length=120, blank=True)
+    department = models.CharField(max_length=120, blank=True)
+    date_hired = models.DateField(null=True, blank=True)
+    employment_status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default=STATUS_ONBOARDING,
+    )
+    is_draft = models.BooleanField(default=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['business', 'employment_status'])]
+
+
+class EmployeeDocument(BusinessModel):
+    employee = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name='private_documents',
+    )
+    uploaded_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name='uploaded_employee_documents',
+    )
+    filename = models.CharField(max_length=255)
+    content_type = models.CharField(max_length=100)
+    file_size = models.PositiveIntegerField()
+    content = models.BinaryField()
+
+
+class EmployeeProfileAudit(BusinessModel):
+    employee = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name='profile_audit_events',
+    )
+    actor = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name='employee_profile_audit_events',
+    )
+    action = models.CharField(max_length=40)
+    changed_fields = models.JSONField(default=list)
+
 # Create your models here.

@@ -18,6 +18,56 @@ export type Employee = {
   is_active: boolean;
   must_change_pin: boolean;
   branch_ids: string[];
+  profile_status: "not_started" | "draft" | "complete";
+  profile_completion: number;
+  employment_status: EmploymentStatus;
+};
+
+export type EmploymentStatus = "onboarding" | "active" | "on_leave" | "terminated";
+
+export type EmployeeFileFields = {
+  full_name: string;
+  date_of_birth: string;
+  present_address: string;
+  permanent_address: string;
+  mobile_number: string;
+  email_address: string;
+  government_id_type: string;
+  government_id_number: string;
+  emergency_contact_name: string;
+  emergency_contact_relationship: string;
+  emergency_contact_number: string;
+  sss_number: string;
+  philhealth_number: string;
+  pagibig_mid_number: string;
+  bir_tin: string;
+  position: string;
+  department: string;
+  date_hired: string;
+  employment_status: EmploymentStatus;
+};
+
+export type EmployeeDocument = {
+  id: string;
+  filename: string;
+  content_type: string;
+  file_size: number;
+  created_at: string;
+};
+
+export type EmployeeFile = Employee & {
+  profile: Omit<EmployeeFileFields, "date_of_birth" | "date_hired"> & {
+    date_of_birth: string | null;
+    date_hired: string | null;
+  };
+  documents: EmployeeDocument[];
+};
+
+export type EmployeeAuditEvent = {
+  action: string;
+  changed_fields: string[];
+  actor_name: string;
+  created_at: string;
 };
 
 export type EmployeeCreateInput = {
@@ -25,6 +75,16 @@ export type EmployeeCreateInput = {
   role: EmployeeRole;
   pin: string;
   branch_ids: string[];
+};
+
+export type EmployeeOnboardingInput = Omit<EmployeeFileFields, "date_of_birth" | "date_hired"> & {
+  date_of_birth: string | null;
+  date_hired: string | null;
+  role: EmployeeRole;
+  pin: string;
+  branch_ids: string[];
+  is_draft: boolean;
+  pos_access_enabled: boolean;
 };
 
 type ApiError = {
@@ -170,4 +230,78 @@ export async function createEmployee(
     throw new Error(await readError(response));
   }
   return (await response.json()) as Employee;
+}
+
+async function csrfJson<T>(path: string, method: "POST" | "PUT" | "PATCH", body: unknown): Promise<T> {
+  const token = await csrfToken();
+  const response = await fetch(path, {
+    method,
+    credentials: "include",
+    headers: { "Content-Type": "application/json", "X-CSRFToken": token },
+    body: JSON.stringify(body),
+  });
+  if (response.status === 401) redirectToLogin();
+  if (!response.ok) throw new Error(await readError(response));
+  return (await response.json()) as T;
+}
+
+export async function createEmployeeFile(input: EmployeeOnboardingInput): Promise<EmployeeFile> {
+  return csrfJson<EmployeeFile>("/api/v1/employees/onboard", "POST", input);
+}
+
+export async function getEmployeeFile(employeeId: string): Promise<EmployeeFile> {
+  const response = await fetch(`/api/v1/employees/${employeeId}/201-file`, {
+    credentials: "include",
+    cache: "no-store",
+  });
+  if (response.status === 401) redirectToLogin();
+  if (!response.ok) throw new Error(await readError(response));
+  return (await response.json()) as EmployeeFile;
+}
+
+export async function updateEmployeeFile(
+  employeeId: string,
+  input: Omit<EmployeeFileFields, "date_of_birth" | "date_hired"> & { date_of_birth: string | null; date_hired: string | null; is_draft: boolean },
+): Promise<EmployeeFile> {
+  return csrfJson<EmployeeFile>(`/api/v1/employees/${employeeId}/201-file`, "PUT", input);
+}
+
+export async function updateEmployeePosAccess(
+  employeeId: string,
+  input: { role: EmployeeRole; branch_ids: string[]; enabled: boolean; pin?: string },
+): Promise<Employee> {
+  return csrfJson<Employee>(`/api/v1/employees/${employeeId}/pos-access`, "PATCH", input);
+}
+
+export async function listEmployeeAudit(employeeId: string): Promise<EmployeeAuditEvent[]> {
+  const response = await fetch(`/api/v1/employees/${employeeId}/audit`, { credentials: "include", cache: "no-store" });
+  if (response.status === 401) redirectToLogin();
+  if (!response.ok) throw new Error(await readError(response));
+  return (await response.json()) as EmployeeAuditEvent[];
+}
+
+export async function uploadEmployeeDocument(employeeId: string, file: File): Promise<EmployeeDocument> {
+  const token = await csrfToken();
+  const formData = new FormData();
+  formData.append("file", file);
+  const response = await fetch(`/api/v1/employees/${employeeId}/documents`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "X-CSRFToken": token },
+    body: formData,
+  });
+  if (response.status === 401) redirectToLogin();
+  if (!response.ok) throw new Error(await readError(response));
+  return (await response.json()) as EmployeeDocument;
+}
+
+export async function deleteEmployeeDocument(employeeId: string, documentId: string): Promise<void> {
+  const token = await csrfToken();
+  const response = await fetch(`/api/v1/employees/${employeeId}/documents/${documentId}`, {
+    method: "DELETE",
+    credentials: "include",
+    headers: { "X-CSRFToken": token },
+  });
+  if (response.status === 401) redirectToLogin();
+  if (!response.ok) throw new Error(await readError(response));
 }

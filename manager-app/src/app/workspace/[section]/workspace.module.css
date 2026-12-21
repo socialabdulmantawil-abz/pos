@@ -13,14 +13,6 @@
   margin-bottom: 16px;
 }
 
-.backLink {
-  display: inline-block;
-  margin-bottom: 18px;
-  color: var(--deep-teal);
-  font-size: 13px;
-  font-weight: 700;
-}
-
 .header p {
   margin-bottom: 6px;
   color: var(--muted-foreground);
@@ -84,6 +76,126 @@
   border-radius: 16px;
   background: var(--surface);
   color: var(--muted-foreground);
+}
+
+.emptyActions { margin-top: 16px; }
+
+.loadingContent {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.skeletonMetrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.skeletonMetric {
+  display: flex;
+  min-height: 118px;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 20px;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.skeletonBlock {
+  display: block;
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e7ebf1 20%, #f5f7fa 40%, #e7ebf1 60%);
+  background-size: 220% 100%;
+  animation: skeletonShimmer 1.35s ease-in-out infinite;
+}
+
+.skeletonMetric > .skeletonBlock:first-child {
+  width: 42%;
+}
+
+.skeletonMetricValue {
+  width: 68%;
+  height: 24px;
+}
+
+.skeletonHeading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 1.25fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  min-height: 66px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.skeletonTitle {
+  width: min(58%, 180px);
+  height: 20px;
+}
+
+.skeletonSearch {
+  width: min(100%, 340px);
+  height: 38px;
+  justify-self: center;
+  border-radius: 9px;
+}
+
+.skeletonCount {
+  width: 62px;
+  justify-self: end;
+}
+
+.skeletonTable {
+  overflow-x: auto;
+}
+
+.skeletonRow {
+  display: grid;
+  align-items: center;
+  gap: 18px;
+  min-width: 100%;
+  width: max-content;
+  padding: 15px 20px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.skeletonRow:first-child {
+  background: color-mix(in srgb, var(--deep-teal) 3%, var(--surface));
+}
+
+.skeletonRow .skeletonBlock {
+  width: 72%;
+}
+
+.skeletonRow .skeletonBlock:nth-child(2n) {
+  width: 86%;
+}
+
+.skeletonRow .skeletonBlock:last-child {
+  width: 48%;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+@keyframes skeletonShimmer {
+  to { background-position: -220% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeletonBlock {
+    animation: none;
+  }
 }
 
 .error {
@@ -272,5 +384,21 @@
 
   .metrics {
     grid-template-columns: 1fr;
+  }
+
+  .skeletonMetrics {
+    grid-template-columns: 1fr;
+  }
+
+  .skeletonHeading {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px 14px;
+    padding: 14px 16px;
+  }
+
+  .skeletonSearch {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
   }
 }

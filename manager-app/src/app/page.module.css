@@ -255,45 +255,36 @@
 }
 
 .metricCard {
-  padding: 20px;
+  display: flex;
+  min-height: 158px;
+  flex-direction: column;
+  padding: 16px 18px 17px;
+  border-width: 1px;
+  border-radius: 14px;
 }
 
-.metricIcon {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  margin-bottom: 18px;
-  border-radius: 11px;
+.metricCard.green {
+  border-color: #c5e4d1;
+  background: #eff8f2;
 }
 
-.metricIcon.green {
-  background: var(--surface);
-  color: var(--deep-teal);
+.metricCard.blue {
+  border-color: #c8dcef;
+  background: #f0f6fc;
 }
 
-.metricIcon.blue {
-  background: var(--surface);
-  color: var(--deep-teal);
+.metricCard.gray {
+  border-color: #d9dde2;
+  background: #f4f5f6;
 }
 
-.metricIcon.orange {
-  background: var(--surface);
-  color: var(--champagne-gold);
-}
-
-.metricIcon.red {
-  background: var(--surface);
-  color: var(--muted-coral);
-}
-
-.metricGlyph {
-  font-size: 18px;
-  font-weight: 700;
+.metricCard.red {
+  border-color: #f0cccc;
+  background: #fdf1f1;
 }
 
 .metricCard p {
-  margin-bottom: 7px;
+  margin-bottom: 4px;
   color: var(--muted-foreground);
   font-size: 14px;
   font-weight: 600;
@@ -318,8 +309,20 @@
   font-weight: 700;
 }
 
-.positive {
-  color: var(--soft-sage);
+.metricChangeGreen {
+  color: #4c8b69;
+}
+
+.metricChangeBlue {
+  color: #4679aa;
+}
+
+.metricChangeGray {
+  color: #6f7780;
+}
+
+.metricChangeRed {
+  color: #c75b57;
 }
 
 .urgent {
@@ -327,6 +330,7 @@
 }
 
 .metricCard small {
+  margin-top: 5px;
   color: var(--muted-foreground);
   font-size: 12px;
 }
@@ -699,20 +703,13 @@
   }
 
   .metricCard {
-    display: grid;
-    grid-template-columns: 42px 1fr;
-    column-gap: 12px;
-  }
-
-  .metricIcon {
-    grid-row: span 4;
-    margin: 0;
+    display: flex;
   }
 
   .metricCard p,
   .metricValueRow,
   .metricCard small {
-    grid-column: 2;
+    width: 100%;
   }
 
   .panel {
