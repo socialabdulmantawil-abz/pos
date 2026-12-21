@@ -80,6 +80,7 @@
 .privacy { padding: 11px 13px; border-left: 4px solid var(--deep-teal); border-radius: 8px; background: color-mix(in srgb, var(--deep-teal) 6%, var(--surface)); line-height: 1.4; }
 .privacy p { margin-top: 5px; color: var(--muted-foreground); font-size: 12px; }
 .formActions { display: flex; align-items: center; justify-content: flex-end; gap: 9px; }
+.profileActions { margin: 14px 0 0; }
 .profileGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 0; }
 .profileGrid > div { min-width: 0; padding: 12px; border-radius: 9px; background: color-mix(in srgb, var(--deep-teal) 4%, var(--surface)); }
 .profileGrid dt { color: var(--muted-foreground); font-size: 12px; }
@@ -90,6 +91,8 @@
 .auditRow { align-items: flex-start; flex-direction: column; gap: 4px; }
 .formActions button, .cancelLink { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 10px; text-decoration: none; }
 .cancelLink { border: 1px solid var(--border-color); color: var(--foreground); }
+.primaryAction { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border: 1px solid var(--deep-teal); border-radius: 10px; background: var(--deep-teal); color: #fff; font-weight: 700; text-decoration: none; }
+.primaryAction:hover { background: color-mix(in srgb, var(--deep-teal) 88%, #000); }
 .draftButton { background: var(--surface) !important; border: 1px solid var(--border-color) !important; color: var(--foreground) !important; }
 .secondaryButton { background: var(--surface) !important; border: 1px solid var(--border-color) !important; color: var(--foreground) !important; }
 

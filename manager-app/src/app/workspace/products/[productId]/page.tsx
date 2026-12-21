@@ -27,5 +27,25 @@ export default function ProductDetailPage() {
     ["Units and pricing", [["Unit cost", product.cost ?? "—"], ["Retail price", product.retail_price ?? "—"], ["Wholesale minimum", product.wholesale_min_qty ?? "—"], ["Wholesale price", product.wholesale_price ?? "—"], ["Case unit", product.case_name || "—"], ["Units per case", product.case_factor ?? "—"], ["Case retail price", product.case_retail_price ?? "—"]]],
     ["Sales settings", [["Sold by weight", product.sold_by_weight ? "Yes" : "No"], ["VAT status", product.vat_status], ["Discount", product.discount_type], ["Availability", product.is_active ? "Active" : "Inactive"]]],
   ];
-  return <main className={styles.page}><header className={styles.header}><p className={styles.eyebrow}>Product catalog</p><h1>{product.name}</h1><p className={styles.subtitle}>{product.sku} · {product.is_active ? "Active" : "Inactive"}</p></header><div className={styles.formActions}><Link className={styles.cancelLink} href={`/workspace/products/${productId}/edit`}>Edit product</Link></div>{groups.map(([title, fields]) => <section className={styles.formSection} key={title}><h2>{title}</h2><dl className={styles.profileGrid}>{fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{String(value)}</dd></div>)}</dl></section>)}</main>;
+  return (
+    <main className={styles.page}>
+      <header className={styles.header}>
+        <p className={styles.eyebrow}>Product catalog</p>
+        <h1>{product.name}</h1>
+        <p className={styles.subtitle}>{product.sku} · {product.is_active ? "Active" : "Inactive"}</p>
+      </header>
+      {groups.map(([title, fields]) => (
+        <section className={styles.formSection} key={title}>
+          <h2>{title}</h2>
+          <dl className={styles.profileGrid}>
+            {fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{String(value)}</dd></div>)}
+          </dl>
+        </section>
+      ))}
+      <div className={`${styles.formActions} ${styles.profileActions}`}>
+        <Link className={styles.cancelLink} href="/workspace/products">Back</Link>
+        <Link className={styles.primaryAction} href={`/workspace/products/${productId}/edit`}>Edit product</Link>
+      </div>
+    </main>
+  );
 }

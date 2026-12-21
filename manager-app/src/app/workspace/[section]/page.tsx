@@ -400,7 +400,7 @@ function WorkspaceContent() {
                 return (row as Employee).id;
               }}
               actions={rowActions}
-              pageSize={10}
+              pageSize={15}
             />
           </section>
         </>
