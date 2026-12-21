@@ -149,6 +149,21 @@ CORS_ALLOWED_ORIGINS = [
     if origin.strip()
 ]
 
+# Browser POSTs through the Next.js proxy carry the frontend origin, so Django's
+# CSRF origin check must trust it even though the request reaches Django on the
+# backend host. Default to the same local frontend origins as CORS.
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv(
+        'CSRF_TRUSTED_ORIGINS',
+        os.getenv(
+            'CORS_ALLOWED_ORIGINS',
+            'http://127.0.0.1:3000,http://localhost:3000',
+        ),
+    ).split(',')
+    if origin.strip()
+]
+
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration

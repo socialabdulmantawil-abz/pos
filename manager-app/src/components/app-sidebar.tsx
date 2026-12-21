@@ -29,7 +29,7 @@ function SidebarIcon({ name }: { name: IconName }) {
   return <svg aria-hidden="true" fill="none" height={20} viewBox="0 0 24 24" width={20}><g stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8">{glyphs[name]}</g></svg>;
 }
 
-export default function AppSidebar({ user }: { user: CurrentUser }) {
+export default function AppSidebar({ user, branchName }: { user: CurrentUser; branchName: string | null }) {
   const pathname = usePathname();
   const visibleSections = sections.map((section) => ({
     ...section,
@@ -39,7 +39,7 @@ export default function AppSidebar({ user }: { user: CurrentUser }) {
   const role = user.role.split("_").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
 
   return <aside className={styles.sidebar}>
-    <Link className={styles.brand} href="/">Dashboard</Link>
+    <Link className={styles.brand} href="/">{branchName ? `${branchName} ` : ""}Dashboard</Link>
     <nav aria-label="Main navigation" className={styles.nav}>
       {visibleSections.map((section) => <div className={styles.navSection} key={section.title}>
         <p className={styles.navLabel}>{section.title}</p>

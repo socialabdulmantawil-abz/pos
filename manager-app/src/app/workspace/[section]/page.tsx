@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { DataTable, TableAction, TableColumn } from "@/components/data-table";
+import { updateEmployeePosAccess } from "@/lib/employees";
 import styles from "./workspace.module.css";
 
 type Section = "sales" | "inventory" | "products" | "employees" | "reports";
@@ -53,10 +54,15 @@ type Product = {
 };
 
 type Employee = {
+  id: string;
   employee_number: string;
   full_name: string;
   role: string;
   is_active: boolean;
+  branch_ids: string[];
+  profile_status: string;
+  profile_completion: number;
+  employment_status: string;
 };
 
 type DataState =
@@ -158,6 +164,28 @@ function stockAvailability(quantityValue: string | undefined) {
   return { label: "Available", tone: "available" };
 }
 
+function LoadingSkeleton({ section, title }: { section: string; title: string }) {
+  const columnCount = section === "products" ? 8 : section === "inventory" ? 5 : section === "employees" ? 5 : 4;
+  const columns = Array.from({ length: columnCount }, (_, index) => index);
+  return <div className={styles.loadingContent} role="status" aria-label={`Loading ${title.toLowerCase()} records`}>
+    {section === "reports" && <div className={styles.skeletonMetrics}>
+      {Array.from({ length: 3 }, (_, index) => <div className={styles.skeletonMetric} key={index}><span className={styles.skeletonBlock} /><span className={`${styles.skeletonBlock} ${styles.skeletonMetricValue}`} /></div>)}
+    </div>}
+    <section className={`${styles.tableCard} ${styles.skeletonCard}`} aria-hidden="true">
+      <div className={styles.skeletonHeading}>
+        <span className={`${styles.skeletonBlock} ${styles.skeletonTitle}`} />
+        <span className={`${styles.skeletonBlock} ${styles.skeletonSearch}`} />
+        <span className={`${styles.skeletonBlock} ${styles.skeletonCount}`} />
+      </div>
+      <div className={styles.skeletonTable}>
+        <div className={styles.skeletonRow} style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(70px, 1fr))` }}>{columns.map((column) => <span className={styles.skeletonBlock} key={column} />)}</div>
+        {Array.from({ length: 7 }, (_, row) => <div className={styles.skeletonRow} key={row} style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(70px, 1fr))` }}>{columns.map((column) => <span className={styles.skeletonBlock} key={column} />)}</div>)}
+      </div>
+    </section>
+    <span className={styles.visuallyHidden}>Loading {title.toLowerCase()}…</span>
+  </div>;
+}
+
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("en-US", {
     dateStyle: "medium",
@@ -175,6 +203,7 @@ function reportSummary(sales: Sale[]) {
 }
 
 function WorkspaceContent() {
+  const router = useRouter();
   const params = useParams<{ section: string }>();
   const section = params.section;
   const [state, setState] = useState<DataState>(() =>
@@ -279,13 +308,23 @@ function WorkspaceContent() {
       }, value: (row) => stockAvailability((row as Product).stock_on_hand).label, sortable: true, filterable: true },
     ];
     return [
-      { key: "employee", label: "Employee", render: (row) => (row as Employee).employee_number },
-      { key: "name", label: "Name", render: (row) => (row as Employee).full_name },
-      { key: "role", label: "Role", render: (row) => (row as Employee).role },
-      { key: "status", label: "Status", render: (row) => ((row as Employee).is_active ? "Active" : "Inactive"), value: (row) => (row as Employee).is_active ? "Active" : "Inactive", sortable: true, filterable: true },
+      { key: "employee", label: "Employee ID", render: (row) => (row as Employee).employee_number, value: (row) => (row as Employee).employee_number, sortable: true, filterable: true, sticky: true, width: 150 },
+      { key: "name", label: "Name", render: (row) => (row as Employee).full_name, value: (row) => (row as Employee).full_name, sortable: true, filterable: true, sticky: true, width: 230 },
+      { key: "role", label: "POS role", render: (row) => (row as Employee).role, value: (row) => (row as Employee).role, sortable: true, filterable: true },
+      { key: "profile", label: "201 file", render: (row) => `${(row as Employee).profile_completion}% · ${(row as Employee).profile_status.replaceAll("_", " ")}`, value: (row) => (row as Employee).profile_status, sortable: true, filterable: true },
+      { key: "status", label: "Employment", render: (row) => (row as Employee).employment_status.replaceAll("_", " "), value: (row) => (row as Employee).employment_status, sortable: true, filterable: true },
     ];
   }, [section]);
-  const rowActions = (): TableAction[] => {
+  const rowActions = (row: unknown): TableAction[] => {
+    if (section === "employees") {
+      const employee = row as Employee;
+      return [
+        { label: "View", icon: "view", onClick: () => router.push(`/workspace/employees/${employee.id}`) },
+        { label: "Edit", icon: "edit", onClick: () => router.push(`/workspace/employees/${employee.id}/edit`) },
+        { label: "Duplicate", icon: "copy", onClick: () => router.push("/workspace/employees/new") },
+        { label: employee.is_active ? "Disable POS access" : "Enable POS access", icon: "toggle", onClick: () => { void updateEmployeePosAccess(employee.id, { role: employee.role as "owner" | "hr" | "manager" | "cashier" | "stock_clerk", branch_ids: employee.branch_ids, enabled: !employee.is_active }).then((updated) => setState((current): DataState => { if (current.status !== "ready") return current; return { status: "ready", data: current.data.map((item) => (item as Employee).id === employee.id ? { ...(item as Employee), is_active: updated.is_active } : item) }; })).catch((error: unknown) => setState({ status: "error", data: null, message: error instanceof Error ? error.message : "Unable to update POS access." })); } },
+      ];
+    }
     return [
       { label: "View", icon: "view", onClick: () => {} },
       { label: "Edit", icon: "edit", onClick: () => {} },
@@ -297,7 +336,7 @@ function WorkspaceContent() {
   return (
     <section className={styles.page}>
       {state.status === "loading" && (
-        <div className={styles.state}>Loading {title.toLowerCase()}…</div>
+        <LoadingSkeleton section={section} title={title} />
       )}
 
       {state.status === "error" && (
@@ -334,7 +373,7 @@ function WorkspaceContent() {
             <DataTable
               title={`${title} records`}
               headerAction={<div className={styles.headerActions}>
-                {section === "employees" && <Link className={styles.onboardLink} href="/workspace/employees/new">Onboard employee</Link>}
+                {section === "employees" && <Link className={styles.onboardLink} href="/workspace/employees/new">New employee</Link>}
                 <span className={styles.liveBadge} role="img" aria-label="Database connected" title="Connected to the live database"><span className={styles.statusDot} /></span>
               </div>}
               columns={tableColumns}
@@ -343,7 +382,7 @@ function WorkspaceContent() {
                 if (section === "sales" || section === "reports") return (row as Sale).id;
                 if (section === "inventory") return (row as InventoryBalance).sku;
                 if (section === "products") return (row as Product).sku;
-                return (row as Employee).employee_number;
+                return (row as Employee).id;
               }}
               actions={rowActions}
               pageSize={10}

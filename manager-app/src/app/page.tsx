@@ -1,7 +1,7 @@
 import styles from "./page.module.css";
 import GlobalSearch from "@/components/global-search";
 import AppSidebar from "@/components/app-sidebar";
-import { getCurrentUser } from "@/lib/server-auth";
+import { getCurrentBranchName, getCurrentUser } from "@/lib/server-auth";
 import { redirect } from "next/navigation";
 import { canAccessDashboard, defaultWorkspacePath } from "@/lib/workspace-access";
 
@@ -104,7 +104,7 @@ function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
 const metrics = [
   {
     label: "Today's sales",
-    value: "₱28,450",
+    value: "28,450",
     change: "+12.4%",
     detail: "vs. yesterday",
     tone: "green",
@@ -118,10 +118,10 @@ const metrics = [
   },
   {
     label: "Average sale",
-    value: "₱154.62",
+    value: "154.62",
     change: "+3.7%",
     detail: "vs. yesterday",
-    tone: "orange",
+    tone: "gray",
   },
   {
     label: "Stock alerts",
@@ -157,11 +157,12 @@ const activity = [
 
 export default async function Home() {
   const user = await getCurrentUser();
+  const branchName = await getCurrentBranchName();
   if (!canAccessDashboard(user.role)) redirect(defaultWorkspacePath(user.role));
   const roleTitle = user.role === "manager" ? "Manager Dashboard" : "Dashboard";
   return (
     <div className={styles.shell}>
-      <AppSidebar user={user} />
+      <AppSidebar user={user} branchName={branchName} />
 
       <main className={styles.main}>
         <header className={styles.header}>
@@ -170,11 +171,6 @@ export default async function Home() {
           </div>
           <GlobalSearch />
           <div className={styles.headerActions}>
-            <button className={styles.branchButton} type="button">
-              <span className={styles.branchDot} />
-              Main Branch
-              <Icon name="chevron" size={16} />
-            </button>
             <button aria-label="Notifications" className={styles.iconButton} type="button">
               <Icon name="bell" />
               <span className={styles.notificationDot} />
@@ -184,29 +180,12 @@ export default async function Home() {
 
         <section className={styles.metrics} aria-label="Daily overview">
           {metrics.map((metric) => (
-            <article className={styles.metricCard} key={metric.label}>
-              <div className={`${styles.metricIcon} ${styles[metric.tone]}`}>
-                {metric.tone === "red" ? (
-                  <Icon name="alert" />
-                ) : (
-                  <span className={styles.metricGlyph}>
-                    {metric.tone === "green"
-                      ? "₱"
-                      : metric.tone === "blue"
-                        ? "#"
-                        : "×"}
-                  </span>
-                )}
-              </div>
+            <article className={`${styles.metricCard} ${styles[metric.tone]}`} key={metric.label}>
               <p>{metric.label}</p>
               <div className={styles.metricValueRow}>
                 <strong>{metric.value}</strong>
                 <span
-                  className={
-                    metric.tone === "red"
-                      ? styles.urgent
-                      : styles.positive
-                  }
+                  className={styles[`metricChange${metric.tone[0].toUpperCase()}${metric.tone.slice(1)}`]}
                 >
                   {metric.change}
                 </span>

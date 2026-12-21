@@ -59,6 +59,28 @@ class ProductOutput(Schema):
     is_active: bool
 
 
+class ProductListOutput(Schema):
+    id: UUID
+    sku: str
+    name: str
+    name_fil: str
+    category: str
+    category_id: UUID
+    base_unit: str
+    barcode: str
+    cost: Decimal | None
+    retail_price: Decimal | None
+    wholesale_min_qty: Decimal | None
+    wholesale_price: Decimal | None
+    case_name: str
+    case_factor: Decimal | None
+    case_retail_price: Decimal | None
+    discount_type: str
+    vat_status: str
+    sold_by_weight: bool
+    is_active: bool
+
+
 class ProductUnitInput(Schema):
     name: str = Field(min_length=1, max_length=100)
     factor: Decimal = Field(gt=0)
@@ -201,9 +223,111 @@ def create_category(request: HttpRequest, payload: CategoryInput):
     )
 
 
-@router.get('/products', response=list[ProductOutput], auth=django_auth)
+def _product_list_rows(
+    business_id: UUID,
+    products: list[Product],
+) -> list[dict]:
+    product_ids = [product.id for product in products]
+    now = timezone.now()
+    units = list(
+        ProductUnit.objects.filter(
+            business_id=business_id,
+            product_id__in=product_ids,
+        ).order_by('-is_base', 'created_at', 'id')
+    )
+    base_units = {}
+    case_units = {}
+    product_units = {}
+    for unit in units:
+        product_units.setdefault(unit.product_id, []).append(unit)
+        if unit.is_base:
+            base_units[unit.product_id] = unit
+        elif unit.product_id not in case_units:
+            case_units[unit.product_id] = unit
+
+    unit_ids = [unit.id for unit in units]
+    barcode_by_unit = {}
+    for barcode in Barcode.objects.filter(
+        business_id=business_id,
+        product_unit_id__in=unit_ids,
+    ).order_by('created_at', 'id'):
+        barcode_by_unit.setdefault(barcode.product_unit_id, barcode.code)
+
+    retail_by_unit = {}
+    wholesale_by_unit = {}
+    prices = Price.objects.filter(
+        business_id=business_id,
+        product_unit_id__in=unit_ids,
+        branch__isnull=True,
+        effective_from__lte=now,
+    ).order_by('-effective_from', '-id')
+    for price in prices:
+        if price.tier == Price.RETAIL:
+            retail_by_unit.setdefault(price.product_unit_id, price)
+        elif price.tier == Price.WHOLESALE:
+            wholesale_by_unit.setdefault(price.product_unit_id, price)
+
+    cost_by_product = {}
+    for cost in UnitCost.objects.filter(
+        business_id=business_id,
+        product_id__in=product_ids,
+        effective_from__lte=now,
+    ).order_by('-effective_from', '-id'):
+        cost_by_product.setdefault(cost.product_id, cost)
+
+    rows = []
+    for product in products:
+        base_unit = base_units.get(product.id)
+        case_unit = case_units.get(product.id)
+        barcode = ''
+        if base_unit and base_unit.id in barcode_by_unit:
+            barcode = barcode_by_unit[base_unit.id]
+        else:
+            for unit in product_units.get(product.id, []):
+                if unit.id in barcode_by_unit:
+                    barcode = barcode_by_unit[unit.id]
+                    break
+        retail = retail_by_unit.get(base_unit.id) if base_unit else None
+        wholesale = wholesale_by_unit.get(base_unit.id) if base_unit else None
+        case_retail = (
+            retail_by_unit.get(case_unit.id) if case_unit else None
+        )
+        cost = cost_by_product.get(product.id)
+        rows.append(
+            {
+                'id': product.id,
+                'sku': product.sku,
+                'name': product.name,
+                'name_fil': product.name_fil,
+                'category': product.category.name,
+                'category_id': product.category_id,
+                'base_unit': product.base_unit,
+                'barcode': barcode,
+                'cost': cost.amount if cost else None,
+                'retail_price': retail.amount if retail else None,
+                'wholesale_min_qty': (
+                    wholesale.min_qty if wholesale else None
+                ),
+                'wholesale_price': wholesale.amount if wholesale else None,
+                'case_name': case_unit.name if case_unit else '',
+                'case_factor': case_unit.factor if case_unit else None,
+                'case_retail_price': (
+                    case_retail.amount if case_retail else None
+                ),
+                'discount_type': product.discount_type,
+                'vat_status': product.vat_status,
+                'sold_by_weight': product.sold_by_weight,
+                'is_active': product.is_active,
+            }
+        )
+    return rows
+
+
+@router.get('/products', response=list[ProductListOutput], auth=django_auth)
 def list_products(request: HttpRequest, filters: Query[ProductListFilters]):
-    products = Product.objects.filter(business_id=request.user.business_id)
+    products = Product.objects.filter(
+        business_id=request.user.business_id,
+    ).select_related('category')
     if filters.search:
         products = products.filter(
             models.Q(sku__icontains=filters.search)
@@ -211,7 +335,10 @@ def list_products(request: HttpRequest, filters: Query[ProductListFilters]):
             | models.Q(name_fil__icontains=filters.search)
             | models.Q(units__barcodes__code__icontains=filters.search)
         ).distinct()
-    return products.order_by('sku')[filters.offset:filters.offset + filters.limit]
+    page = list(
+        products.order_by('sku')[filters.offset:filters.offset + filters.limit]
+    )
+    return _product_list_rows(request.user.business_id, page)
 
 
 @router.post('/products', response=ProductOutput, auth=django_auth)
