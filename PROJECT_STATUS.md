@@ -1,7 +1,7 @@
 # Project Status
 
-**Current phase:** Month 3: Inventory operations (stock counts implemented and
-migration applied)
+**Current phase:** Month 3: Inventory operations (stock transfers implemented
+locally)
 **Last updated:** 2026-12-21
 
 ## Progress
@@ -51,14 +51,23 @@ migration applied)
   #17, and migration `inventory.0004_stock_counts` was tested on a disposable
   production-derived branch and applied to Neon production after explicit
   approval. Production retains 50 products and has zero stock-count records.
+- Stock transfers are implemented locally for owners, assigned-branch managers,
+  and assigned-branch stock clerks. Transfers atomically debit the source
+  branch, credit the destination branch, preserve paired movement history, and
+  reject insufficient stock. Receipt and transfer lines can retain the
+  manufacturer’s original expiration date; the system preserves that date
+  without recalculation or extension. Migration
+  `inventory.0005_stockbatch_stocktransfer_stocktransferline_and_more` is
+  pending review and Neon migration approval.
 - BIR/VAT work is deferred until the store begins operating.
 - The remaining 250 source products will not be loaded for now.
 - Weighing-scale labels, delivery rules, and additional checkout rules are
   deferred until implementation is ready.
 - Neon Postgres is linked to the `production` branch; Django now loads the
   pooled connection URL from `.env.local`.
-- All Django migrations, including stock receipts, are applied to Neon
-  production and verified through a direct connection.
+- All Django migrations through inventory 0004 are applied to Neon production
+  and verified through a direct connection. Inventory 0005 is pending review
+  and explicit migration approval.
 - Checkout price quotes use branch price overrides, effective dates, decimal
   quantities, and the confirmed wholesale minimum. Utang policy helpers capture
   the confirmed repayment and limit-growth calculations.
@@ -112,4 +121,5 @@ migration applied)
 - [x] Apply the receiving migration to Neon after explicit approval
 - [x] Stock count drafts, base-unit entry, and atomic opening/variance posting
       (merged in PR #17; migration applied to Neon after explicit approval)
-- [ ] Add stock transfers and expiry tracking
+- [x] Add stock transfers and expiry tracking (implemented and tested locally;
+      migration awaiting review and explicit Neon approval)

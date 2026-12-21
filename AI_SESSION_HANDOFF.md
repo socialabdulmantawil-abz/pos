@@ -2,6 +2,25 @@
 
 Add the newest entry at the top.
 
+## 2026-12-21: stock transfers and expiry batches
+
+- **Done:** Implemented atomic, idempotent branch-to-branch stock transfers
+  for owners, assigned-branch managers, and assigned-branch stock clerks.
+  Transfers debit source stock and credit destination stock in base units,
+  create paired movement history, and reject insufficient batch quantities.
+  Added expiry-batch tracking so receipt and transfer lines preserve the
+  original manufacturer expiration date without recalculation or extension.
+  Added migration `inventory.0005_stockbatch_stocktransfer_stocktransferline_and_more`
+  and 3 focused transfer tests.
+- **Validation:** 19 inventory tests pass against in-memory SQLite; 98 Django
+  tests pass outside the existing sales migration-test isolation failure;
+  Django checks and `makemigrations --check --dry-run` pass.
+- **Problems:** The migration is local only and has not been applied to Neon.
+  There is no stock-transfer or expiry UI yet.
+- **Next:** Review and merge the stock-transfer branch, test and apply the
+  migration to Neon only after explicit approval, then continue with expiry
+  alerts or later inventory work only after owner confirmation.
+
 ## 2026-12-21: stock-count migration applied
 
 - **Done:** Merged PR #17 and applied `inventory.0004_stock_counts` to Neon

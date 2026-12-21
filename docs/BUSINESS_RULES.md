@@ -84,8 +84,14 @@ deferred.
 - Convert sold product units to the base unit using the configured unit factor.
 - Stock starts at zero until opening stock is recorded. A product's base unit
   cannot be changed after inventory has been initialized.
-- Lot and expiry tracking, purchase orders, and supplier payments remain
-  deferred.
+- Stock transfers are atomic and idempotent. Owners, assigned-branch managers,
+  and assigned-branch stock clerks can transfer base-unit quantities from one
+  branch to another. A source branch cannot transfer more stock than its
+  current batch quantity.
+- Expiry dates are recorded from the original date printed by the manufacturer.
+  The system preserves that date through receipts and transfers; it does not
+  recalculate or extend the date.
+- Purchase orders and supplier payments remain deferred.
 
 ## Wholesale
 

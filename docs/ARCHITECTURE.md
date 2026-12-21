@@ -48,6 +48,19 @@ count through `/api/v1/inventory/counts/{id}/post`. Posting is atomic and
 idempotent. A product's first recorded movement is opening stock; later counts
 post nonzero variances as adjustment movements linked to the count line.
 
+## Stock transfers and expiry batches
+
+The backend records branch-to-branch transfers through
+`/api/v1/inventory/transfers`. Owners, assigned-branch managers, and
+assigned-branch stock clerks can submit idempotent transfers. A transfer
+atomically debits the source branch and credits the destination branch in base
+units, creates paired movement history, and rejects insufficient batch stock.
+
+Receipt and transfer lines can carry the original manufacturer expiration date.
+The system keeps separate branch/product batches by expiration date and
+preserves the date through transfer. It does not recalculate or extend the
+manufacturer date.
+
 ## Limits to design for
 
 - A signed catalog remains usable offline until the device refreshes it. A
