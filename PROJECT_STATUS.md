@@ -4,6 +4,14 @@
 migration applied)
 **Last updated:** 2026-12-22
 
+## Mobile/tablet POS prompt
+
+- [x] Added the cashier and customer tablet POS implementation prompt in
+  [docs/MOBILE_TABLET_POS_PROMPT.md](docs/MOBILE_TABLET_POS_PROMPT.md). It
+  includes the supplied screen images as visual references. Implementation
+  has not started and remains subject to the prompt's inspect/report/approval
+  gate.
+
 ## Progress
 
 - Employee 201 file management is implemented locally: onboarding drafts,

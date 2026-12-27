@@ -2,6 +2,17 @@
 
 Add the newest entry at the top.
 
+## 2026-12-27: mobile/tablet POS prompt
+
+- **Done:** Added `docs/MOBILE_TABLET_POS_PROMPT.md` with the user's cashier,
+  manager, payment, offline, and customer-display requirements and references
+  to the three supplied tablet mockups. Linked it from the README. The prompt's
+  instruction to inspect, report, and wait for approval remains in place.
+- **Validation:** Reviewed the prompt and documentation links; implementation
+  was not started.
+- **Next:** When POS implementation is requested, inspect the current repo and
+  report existing functionality, gaps, and a phased plan before coding.
+
 ## 2026-12-22: product catalog CRUD UI
 
 - **Done:** Added a guided three-step product form styled after Employee 201
