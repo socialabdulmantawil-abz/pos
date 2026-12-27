@@ -6,7 +6,7 @@ One modular backend, not microservices.
 | --- | --- |
 | Tablet checkout lanes | React Native with Expo Go for the initial tablet app |
 | Desktop checkout lanes | Next.js packaged with Tauri if desktop registers are needed |
-| Manager web app | Next.js |
+| Web app | Next.js |
 | Stock counting and picking | React Native and Expo on Android |
 | API | Django and Django Ninja |
 | Database | PostgreSQL on Neon |

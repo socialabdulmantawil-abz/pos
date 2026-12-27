@@ -13,8 +13,8 @@ const manrope = Manrope({
 });
 
 export const metadata: Metadata = {
-  title: "POS Manager",
-  description: "Store operations dashboard for POS managers",
+  title: "Grocery POS",
+  description: "Store operations workspace for owners and staff.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

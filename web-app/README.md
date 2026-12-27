@@ -1,20 +1,19 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Grocery POS web app
 
-## Getting Started
+The web workspace provides store operations for owners, HR, managers,
+cashiers, and stock clerks according to each person's role. It uses the Django
+API in the repository's `backend/` directory. `BACKEND_URL` defaults to
+`http://127.0.0.1:8000`.
 
-First, run the development server:
+From this directory, install dependencies and start the development server.
 
-```bash
+```powershell
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open `http://localhost:3000` after starting Django. Use `npm run lint` and
+`npm run build` to check the app.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 

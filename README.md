@@ -49,6 +49,7 @@ Pop-Location
 | DECISION_LOG.md | docs/ | Decisions and their status |
 | MOBILE_TABLET_POS_PROMPT.md | docs/ | Approved-workflow prompt and visual references for the cashier and customer tablet POS |
 | mobile-pos/ | repo root | React Native + Expo Go tablet cashier app |
+| web-app/ | repo root | Next.js web workspace for store owners and staff |
 
 ## Tablet POS with Expo Go
 
