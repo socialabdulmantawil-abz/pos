@@ -47,3 +47,4 @@ Pop-Location
 | BUSINESS_RULES.md | docs/ | Pricing, discounts, utang, compliance |
 | ROADMAP.md | docs/ | Six-month plan |
 | DECISION_LOG.md | docs/ | Decisions and their status |
+| MOBILE_TABLET_POS_PROMPT.md | docs/ | Approved-workflow prompt and visual references for the cashier and customer tablet POS |
