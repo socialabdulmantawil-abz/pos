@@ -2,6 +2,27 @@
 
 Add the newest entry at the top.
 
+## 2026-12-27: frontend validation and backend payment methods
+
+- **Done:** Created `phase6/frontend-validation` from fetched `origin/main`
+  (`4d161d7`). Committed the sales migration test setup fix as `71d43a9` and
+  named cash, GCash, Maya, and card tender support as `b60d006`.
+- **Validation:** All 107 Django tests passed against in-memory SQLite.
+  `manager-app` lint and production build passed after `npm ci`.
+  `web-dashboard` lint and production build passed. Next.js warned that the
+  root lockfile was selected as the workspace root.
+- **Blocked:** `mobile-pos` has no installed Expo toolchain or lockfile. Online
+  dependency installation did not complete, and offline installation failed
+  because the local cache lacks `throat@5.0.0`. Mobile lint, TypeScript, and
+  device checks remain pending.
+- **Review:** `web-dashboard` duplicates `manager-app` source. All 36 source
+  paths match after line-ending normalization, while its README is still the
+  default Next.js template. Keep it out of commits until its purpose is clear.
+- **Next:** Decide whether `web-dashboard` is needed, obtain a working source
+  for the Expo dependencies, then validate mobile and commit the remaining
+  documentation and app work. The current branch is two local commits ahead
+  of `origin/main`; it has not been pushed.
+
 ## 2026-12-27: mobile/tablet POS prompt
 
 - **Done:** Added `docs/MOBILE_TABLET_POS_PROMPT.md` with the user's cashier,

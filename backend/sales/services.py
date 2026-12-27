@@ -44,29 +44,39 @@ def validate_sale_payments(
     methods = [payment['method'] for payment in payments]
     if len(set(methods)) != len(methods):
         raise SaleRuleViolation('Each payment method may appear only once')
-    if any(method not in (SalePayment.CASH, SalePayment.EWALLET) for method in methods):
+    non_cash_methods = {
+        SalePayment.EWALLET,
+        SalePayment.GCASH,
+        SalePayment.MAYA,
+        SalePayment.CARD,
+    }
+    if any(method not in (SalePayment.CASH, *non_cash_methods) for method in methods):
         raise SaleRuleViolation('Unsupported payment method')
 
     cash_received = Decimal('0.00')
-    ewallet_received = Decimal('0.00')
+    non_cash_received = Decimal('0.00')
     total_received = Decimal('0.00')
     for payment in payments:
         amount = Decimal(payment['amount']).quantize(CENT)
         if amount <= 0:
             raise SaleRuleViolation('Payment amount must be positive')
         reference = payment.get('reference', '').strip()
-        if payment['method'] == SalePayment.EWALLET:
-            if not reference:
+        if payment['method'] in non_cash_methods:
+            if payment['method'] in {
+                SalePayment.EWALLET,
+                SalePayment.GCASH,
+                SalePayment.MAYA,
+            } and not reference:
                 raise SaleRuleViolation('E-wallet payments require a reference')
-            ewallet_received += amount
+            non_cash_received += amount
         elif reference:
             raise SaleRuleViolation('Cash payments cannot have a reference')
         else:
             cash_received += amount
         total_received += amount
 
-    if ewallet_received > total:
-        raise SaleRuleViolation('E-wallet payments cannot exceed the sale total')
+    if non_cash_received > total:
+        raise SaleRuleViolation('Non-cash payments cannot exceed the sale total')
     if total_received < total:
         raise SaleRuleViolation('Payments must cover the sale total')
 

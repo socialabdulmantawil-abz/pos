@@ -1195,6 +1195,40 @@ class CheckoutCoreAPITests(TestCase):
         )
         self.assertEqual(receipt.json()['change_due'], '10.00')
 
+    def test_named_ewallet_and_card_tenders_are_saved(self):
+        self.add_price(Price.RETAIL, '50.00', '1')
+        self.record_opening_stock('5')
+        self.client.force_login(self.cashier)
+
+        for index, (method, reference) in enumerate((
+            ('gcash', 'GC-REF-001'),
+            ('maya', 'MY-REF-001'),
+            ('card', ''),
+        )):
+            response = self.client.post(
+                '/api/v1/sales/',
+                data={
+                    'branch_id': str(self.branch.id),
+                    'items': [{
+                        'product_unit_id': str(self.unit.id),
+                        'quantity': '1',
+                    }],
+                    'payments': [{
+                        'method': method,
+                        'amount': '50.00',
+                        'reference': reference,
+                    }],
+                    'request_id': (
+                        f'9b58dc1d-cc14-4ed2-a551-00000000000{index}'
+                    ),
+                },
+                content_type='application/json',
+            )
+
+            self.assertEqual(response.status_code, 200, response.content)
+            self.assertEqual(response.json()['payments'][0]['method'], method)
+            self.assertEqual(response.json()['payments'][0]['reference'], reference)
+
     def test_bnpc_discount_enforces_the_weekly_spend_and_discount_caps(self):
         self.product.discount_type = Product.DISCOUNT_BNPC_5
         self.product.save(update_fields=['discount_type'])
