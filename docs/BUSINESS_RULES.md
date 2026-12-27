@@ -34,9 +34,10 @@ deferred.
 
 ## Checkout and sales
 
-- Accept cash and manually recorded e-wallet tenders. A sale may split payment
-  between one cash tender and one e-wallet tender; require a reference for the
-  e-wallet payment. Do not integrate directly with an e-wallet provider.
+- Accept cash, manually recorded GCash and Maya tenders, and manually recorded
+  card tenders. A sale may split payment between one cash tender and one
+  non-cash tender; require a reference for GCash and Maya. Do not integrate
+  directly with an e-wallet or card provider.
 - Snapshot quoted item prices, gross line totals, discounts, payment tenders,
   and change due on each completed sale.
 - Apply discounts only to products explicitly tagged as BNPC 5% or statutory

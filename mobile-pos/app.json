@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "Grocery POS",
+    "slug": "grocery-pos-tablet",
+    "version": "0.1.0",
+    "orientation": "landscape",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "edgeToEdgeEnabled": true,
+      "predictiveBackGestureEnabled": true
+    }
+  }
+}

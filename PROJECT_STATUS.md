@@ -9,9 +9,8 @@ migration applied)
 - [x] Added the cashier and customer tablet POS implementation prompt in
   [docs/MOBILE_TABLET_POS_PROMPT.md](docs/MOBILE_TABLET_POS_PROMPT.md). It
   includes the supplied screen images as visual references. Implementation
-  has started locally in `mobile-pos/`. Its Expo dependencies are unavailable
-  in the current environment, so lint, type checks, and device validation are
-  still pending.
+  has started in `mobile-pos/`. Its cashier shell passes Expo lint, TypeScript,
+  and Android bundle export. It has not been tested on a tablet.
 
 ## Progress
 
@@ -85,7 +84,8 @@ migration applied)
   discounts, internal non-fiscal receipt data, signed offline catalogs,
   idempotent sale sync, and oversell review flags is merged in PRs #14 and #15.
   A local Expo cashier UI exists in `mobile-pos/`; offline queue, printer
-  integration, and device validation remain outstanding.
+  integration, customer display, manager mode, and device validation remain
+  outstanding.
 - Named cash, GCash, Maya, and card payment methods are implemented locally in
   the sales API and model. The backend suite passes with these changes. The
   `sales.0004_payment_methods` migration is committed locally but has not been

@@ -13,7 +13,9 @@ Build the POS module of my existing grocery store system in the Philippines.
 
 ### Stack
 
-Keep what the repository already uses and flag any conflict with these preferences: Next.js + TypeScript, Django + Django Ninja, Neon Postgres, Tauri for desktop, Dexie.js for offline queuing, and ESC/POS receipts. Target devices are two tablets per lane.
+Use React Native + TypeScript with Expo Go for the tablet POS. Keep the existing Next.js manager app and the existing Django + Django Ninja backend with Neon Postgres. Tauri remains a separate desktop option. Flag any conflict with the repository and the tablet runtime. Target devices are two tablets per lane.
+
+Dexie.js is listed as an earlier offline preference, but it depends on IndexedDB and is not a drop-in storage layer for React Native. Choose a compatible offline queue before implementing offline sales. Confirm Expo Go support before choosing direct ESC/POS printer integration.
 
 ### Business
 

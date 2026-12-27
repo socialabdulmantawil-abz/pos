@@ -48,3 +48,17 @@ Pop-Location
 | ROADMAP.md | docs/ | Six-month plan |
 | DECISION_LOG.md | docs/ | Decisions and their status |
 | MOBILE_TABLET_POS_PROMPT.md | docs/ | Approved-workflow prompt and visual references for the cashier and customer tablet POS |
+| mobile-pos/ | repo root | React Native + Expo Go tablet cashier app |
+
+## Tablet POS with Expo Go
+
+```powershell
+Set-Location mobile-pos
+Copy-Item .env.example .env
+# Set EXPO_PUBLIC_API_BASE_URL in .env to the Django server's LAN address.
+npm install
+npm start
+```
+
+Open Expo Go on an Android tablet and scan the development QR code. The tablet
+and development computer must be able to reach each other on the network.

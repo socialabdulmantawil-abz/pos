@@ -30,4 +30,6 @@ One system for three branches. Routine work is automated, and people approve the
 
 Online ordering, delivery app links, loyalty, automatic payroll, e-wallet integration, full purchasing and accounting, and selling the system to other grocers.
 
-E-wallet payments can be recorded manually with a reference number in the first release.
+GCash and Maya payments can be recorded manually with a reference number in
+the first release. Card payments are recorded manually without a payment
+processor integration.
