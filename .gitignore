@@ -7,6 +7,8 @@ db.sqlite3
 .coverage
 htmlcov/
 node_modules/
+.npm-cache/
+.expo/
 .next/
 dist/
 .neon
