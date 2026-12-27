@@ -27,7 +27,7 @@ export default function LoginPage() {
     try {
       const result = await login(employeeNumber, pin);
       setSession(result);
-      sessionStorage.setItem("manager-session", JSON.stringify(result));
+      sessionStorage.setItem("web-app-session", JSON.stringify(result));
 
       if (result.must_change_pin) {
         setStep("change-pin");
@@ -63,7 +63,7 @@ export default function LoginPage() {
       await changePin(currentPin, newPin);
       if (session) {
         sessionStorage.setItem(
-          "manager-session",
+          "web-app-session",
           JSON.stringify({ ...session, must_change_pin: false }),
         );
       }
@@ -87,7 +87,7 @@ export default function LoginPage() {
       <section className={styles.brandPanel}>
         <div className={styles.brand}>
           <span className={styles.brandMark}>P</span>
-          <span>POS Manager</span>
+          <span>Grocery POS</span>
         </div>
         <div className={styles.brandCopy}>
           <p>Store operations, simplified.</p>
@@ -98,7 +98,7 @@ export default function LoginPage() {
           </span>
         </div>
         <div className={styles.brandFooter}>
-          <span>Secure manager access</span>
+          <span>Secure staff access</span>
           <span>•</span>
           <span>Branch-aware</span>
         </div>
@@ -108,7 +108,7 @@ export default function LoginPage() {
         <div className={styles.formCard}>
           {step === "login" ? (
             <>
-              <p className={styles.eyebrow}>Manager workspace</p>
+              <p className={styles.eyebrow}>Store workspace</p>
               <h2>Welcome back</h2>
               <p className={styles.subtitle}>
                 Sign in with your employee credentials.

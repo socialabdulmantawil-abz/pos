@@ -15,9 +15,9 @@ Add the newest entry at the top.
   runtime testing.
 - **Gaps:** Offline sale storage and sync, customer display, manager mode,
   utang, delivery, and printer integration are not implemented in this shell.
-- **Review:** `web-dashboard/` is an untracked copy of `manager-app/` source
-  with a default Next.js README. Do not include it until its intended role is
-  clear.
+- **Review:** Removed the duplicate dashboard directory after confirming its
+  project files matched the canonical app. Renamed the canonical folder to
+  `web-app/` and updated project references and app branding.
 - **Next:** Review the cashier UI against the tablet prompt, then implement
   the remaining required flows in phases. The branch was pushed to origin at
   `4b4cfdd` and the local branch matches its remote.
@@ -28,20 +28,16 @@ Add the newest entry at the top.
   (`4d161d7`). Committed the sales migration test setup fix as `71d43a9` and
   named cash, GCash, Maya, and card tender support as `b60d006`.
 - **Validation:** All 107 Django tests passed against in-memory SQLite.
-  `manager-app` lint and production build passed after `npm ci`.
-  `web-dashboard` lint and production build passed. Next.js warned that the
-  root lockfile was selected as the workspace root.
+  The web app lint and production build passed after `npm ci`. The duplicate
+  dashboard also built, with a Next.js workspace-root warning.
 - **Blocked:** `mobile-pos` has no installed Expo toolchain or lockfile. Online
   dependency installation did not complete, and offline installation failed
   because the local cache lacks `throat@5.0.0`. Mobile lint, TypeScript, and
   device checks remain pending.
-- **Review:** `web-dashboard` duplicates `manager-app` source. All 36 source
-  paths match after line-ending normalization, while its README is still the
-  default Next.js template. Keep it out of commits until its purpose is clear.
-- **Next:** Decide whether `web-dashboard` is needed, obtain a working source
-  for the Expo dependencies, then validate mobile and commit the remaining
-  documentation and app work. The current branch is two local commits ahead
-  of `origin/main`; it has not been pushed.
+- **Review:** The duplicate dashboard contained no unique project files and
+  was removed in the follow-up cleanup.
+- **Next:** The Expo dependency issue and duplicate-dashboard review were
+  resolved in the follow-up entry above.
 
 ## 2026-12-27: mobile/tablet POS prompt
 

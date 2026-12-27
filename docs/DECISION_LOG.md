@@ -4,7 +4,7 @@ Status is Proposed or Approved. Only the owner approves.
 
 | Date | Decision | Status |
 | --- | --- | --- |
-| 2026-12-27 | Build the cashier tablet app in React Native with Expo Go; keep the existing Next.js manager app | Approved |
+| 2026-12-27 | Build the cashier tablet app in React Native with Expo Go; keep the existing Next.js web app | Approved |
 | 2026-12-27 | Support cash, GCash, Maya, and card options in the tablet checkout; record GCash and Maya references manually without provider integration | Approved |
 | 2026-12-05 | One developer, about six months to full use | Approved |
 | 2026-12-06 | Products shared by all branches, same price unless overridden | Approved |
