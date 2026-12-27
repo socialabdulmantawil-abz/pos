@@ -4,9 +4,10 @@ One modular backend, not microservices.
 
 | Layer | Choice |
 | --- | --- |
-| Checkout lanes | Next.js packaged with Tauri on desktop PCs |
+| Tablet checkout lanes | React Native with Expo Go for the initial tablet app |
+| Desktop checkout lanes | Next.js packaged with Tauri if desktop registers are needed |
 | Manager web app | Next.js |
-| Stock counting and picking | React Native and Expo on Android (see decision log) |
+| Stock counting and picking | React Native and Expo on Android |
 | API | Django and Django Ninja |
 | Database | PostgreSQL on Neon |
 | Offline queue | Dexie.js on each lane |
@@ -26,8 +27,12 @@ One modular backend, not microservices.
    queued sale, allow the balance to become negative, and flag it for manager
    reconciliation.
 
-The backend exposes the signed-catalog and sale-sync APIs. The Next.js/Tauri
-lane application and its Dexie outbox have not been built yet. Offline utang
+The backend exposes the signed-catalog and sale-sync APIs. The React Native
+Expo Go tablet application and its offline queue have not been built yet.
+Dexie uses IndexedDB and is not a drop-in React Native storage layer, so the
+tablet offline queue needs a React Native compatible storage decision before
+offline implementation. Expo Go also limits direct ESC/POS hardware integration
+to libraries supported by its native runtime. Offline utang
 and weekly-capped BNPC discounts are blocked; other offline discounts use the
 product rules in the signed catalog.
 
