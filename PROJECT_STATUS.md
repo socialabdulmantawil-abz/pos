@@ -2,15 +2,16 @@
 
 **Current phase:** Month 3: Inventory operations (stock counts implemented and
 migration applied)
-**Last updated:** 2026-12-22
+**Last updated:** 2026-12-27
 
 ## Mobile/tablet POS prompt
 
 - [x] Added the cashier and customer tablet POS implementation prompt in
   [docs/MOBILE_TABLET_POS_PROMPT.md](docs/MOBILE_TABLET_POS_PROMPT.md). It
   includes the supplied screen images as visual references. Implementation
-  has not started and remains subject to the prompt's inspect/report/approval
-  gate.
+  has started locally in `mobile-pos/`. Its Expo dependencies are unavailable
+  in the current environment, so lint, type checks, and device validation are
+  still pending.
 
 ## Progress
 
@@ -83,7 +84,12 @@ migration applied)
 - Backend support for split cash/e-wallet tenders, tagged Senior Citizen/PWD
   discounts, internal non-fiscal receipt data, signed offline catalogs,
   idempotent sale sync, and oversell review flags is merged in PRs #14 and #15.
-  The lane UI, Dexie outbox, and printer integration remain unbuilt.
+  A local Expo cashier UI exists in `mobile-pos/`; offline queue, printer
+  integration, and device validation remain outstanding.
+- Named cash, GCash, Maya, and card payment methods are implemented locally in
+  the sales API and model. The backend suite passes with these changes. The
+  `sales.0004_payment_methods` migration is committed locally but has not been
+  applied to Neon.
 - All 96 Django tests pass against in-memory SQLite; the inventory-specific
   suite has 16 tests. Django checks and `makemigrations --check --dry-run`
   pass. Production has 50 products, units, and unit costs, 50 barcodes, and
