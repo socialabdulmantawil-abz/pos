@@ -49,7 +49,7 @@ class SaleItemInput(Schema):
 
 
 class SalePaymentInput(Schema):
-    method: Literal['cash', 'e_wallet']
+    method: Literal['cash', 'e_wallet', 'gcash', 'maya', 'card']
     amount: Decimal = Field(gt=0, max_digits=20, decimal_places=2)
     reference: str = Field(default='', max_length=100)
 

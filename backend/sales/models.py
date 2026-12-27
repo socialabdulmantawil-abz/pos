@@ -168,9 +168,15 @@ class SaleLine(BusinessModel):
 class SalePayment(BusinessModel):
     CASH = 'cash'
     EWALLET = 'e_wallet'
+    GCASH = 'gcash'
+    MAYA = 'maya'
+    CARD = 'card'
     METHOD_CHOICES = [
         (CASH, 'Cash'),
         (EWALLET, 'E-wallet'),
+        (GCASH, 'GCash'),
+        (MAYA, 'Maya'),
+        (CARD, 'Card'),
     ]
 
     sale = models.ForeignKey(
@@ -200,6 +206,9 @@ class SalePayment(BusinessModel):
                 condition=(
                     Q(method='cash', reference='')
                     | Q(method='e_wallet', reference__gt='')
+                    | Q(method='gcash', reference__gt='')
+                    | Q(method='maya', reference__gt='')
+                    | Q(method='card')
                 ),
                 name='sale_payment_reference_valid',
             ),
