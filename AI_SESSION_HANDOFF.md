@@ -2,6 +2,25 @@
 
 Add the newest entry at the top.
 
+## 2026-12-27: Expo cashier shell validation
+
+- **Done:** Started `phase6/mobile-pos-validation` from updated `main` at
+  `fbd909d` and carried forward the tablet/payment documentation commit. Added
+  the Expo cashier shell, API client, ESLint setup, and npm lockfile in commit
+  `1629df5`. The current UI covers sign-in, branch selection, product search,
+  server quotes, and manual cash, GCash, Maya, and card payments.
+- **Validation:** Expo lint, `tsc --noEmit`, and Android `expo export` pass.
+  Added the active-branch field to the API type and changed the search ref to
+  React Native's `TextInputInstance`. No tablet or printer was available for
+  runtime testing.
+- **Gaps:** Offline sale storage and sync, customer display, manager mode,
+  utang, delivery, and printer integration are not implemented in this shell.
+- **Review:** `web-dashboard/` is an untracked copy of `manager-app/` source
+  with a default Next.js README. Do not include it until its intended role is
+  clear.
+- **Next:** Review the cashier UI against the tablet prompt, then implement
+  the remaining required flows in phases. The branch has not been pushed.
+
 ## 2026-12-27: frontend validation and backend payment methods
 
 - **Done:** Created `phase6/frontend-validation` from fetched `origin/main`
