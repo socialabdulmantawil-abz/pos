@@ -19,7 +19,8 @@ Add the newest entry at the top.
   with a default Next.js README. Do not include it until its intended role is
   clear.
 - **Next:** Review the cashier UI against the tablet prompt, then implement
-  the remaining required flows in phases. The branch has not been pushed.
+  the remaining required flows in phases. The branch was pushed to origin at
+  `4b4cfdd` and the local branch matches its remote.
 
 ## 2026-12-27: frontend validation and backend payment methods
 
