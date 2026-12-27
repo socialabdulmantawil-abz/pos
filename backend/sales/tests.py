@@ -11,15 +11,15 @@ class SalePaymentDataMigrationTests(TransactionTestCase):
     def setUp(self):
         super().setUp()
         executor = MigrationExecutor(connection)
-        other_app_leaves = [
+        supporting_app_leaves = [
             node
             for node in executor.loader.graph.leaf_nodes()
-            if node[0] != 'sales'
+            if node[0] in {'accounts', 'catalog', 'organizations'}
         ]
-        self.migrate_from = other_app_leaves + [
+        self.migrate_from = supporting_app_leaves + [
             ('sales', '0002_unit_base_snapshots'),
         ]
-        self.migrate_to = other_app_leaves + [
+        self.migrate_to = supporting_app_leaves + [
             ('sales', '0003_discountusage_salepayment_and_more'),
         ]
         executor.migrate(self.migrate_from)
